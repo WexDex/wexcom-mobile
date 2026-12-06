@@ -162,6 +162,18 @@ class PersonalFinanceFavorites extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Saved import-from-text line templates (personal + client).
+class BulkImportFavorites extends Table {
+  TextColumn get id => text()();
+  TextColumn get label => text()();
+  TextColumn get lineText => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Expense / gain categories with optional monthly budget.
 class ExpenseCategories extends Table {
   TextColumn get id => text()();
@@ -344,6 +356,9 @@ class AppSettings extends Table {
       boolean().withDefault(const Constant(false))();
   IntColumn get notifFinanceDailyHour => integer().withDefault(const Constant(21))();
 
+  // Bulk import shortcuts (v16)
+  IntColumn get bulkImportRecentCount => integer().withDefault(const Constant(5))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -358,6 +373,7 @@ class AppSettings extends Table {
     QuickActionUsages,
     PersonalFinanceEntries,
     PersonalFinanceFavorites,
+    BulkImportFavorites,
     AppSettings,
     TransactionTemplates,
     AuditLog,
@@ -375,7 +391,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -541,6 +557,10 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(
               "UPDATE wallet_accounts SET name = 'Pocket', emoji = '👛' WHERE id = 'wallet-cash'",
             );
+          }
+          if (from < 16) {
+            await m.createTable(bulkImportFavorites);
+            await m.addColumn(appSettings, appSettings.bulkImportRecentCount);
           }
         },
       );

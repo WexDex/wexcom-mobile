@@ -451,6 +451,93 @@ class LedgerRepository {
     );
   }
 
+  static const int bulkImportRecentCountMin = 3;
+  static const int bulkImportRecentCountMax = 10;
+  static const int bulkImportRecentCountDefault = 5;
+
+  int normalizeBulkImportRecentCount(int? value) {
+    final v = value ?? bulkImportRecentCountDefault;
+    return v.clamp(bulkImportRecentCountMin, bulkImportRecentCountMax);
+  }
+
+  Future<int> bulkImportRecentCount() async {
+    final row = await getAppSettings();
+    return normalizeBulkImportRecentCount(row?.bulkImportRecentCount);
+  }
+
+  Future<void> setBulkImportRecentCount(int count) async {
+    final normalized = normalizeBulkImportRecentCount(count);
+    await (_db.update(_db.appSettings)..where((s) => s.id.equals(1))).write(
+          AppSettingsCompanion(bulkImportRecentCount: Value(normalized)),
+        );
+  }
+
+  Stream<List<BulkImportFavorite>> watchBulkImportFavorites() {
+    return (_db.select(_db.bulkImportFavorites)
+          ..orderBy([
+            (f) => OrderingTerm.asc(f.sortOrder),
+            (f) => OrderingTerm.asc(f.label),
+          ]))
+        .watch();
+  }
+
+  Future<void> upsertBulkImportFavorite({
+    String? id,
+    required String label,
+    required String lineText,
+    int sortOrder = 0,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final favId = id ?? _uuid.v4();
+    await _db.into(_db.bulkImportFavorites).insertOnConflictUpdate(
+          BulkImportFavoritesCompanion.insert(
+            id: favId,
+            label: label.trim(),
+            lineText: lineText.trim(),
+            sortOrder: Value(sortOrder),
+            createdAt: now,
+          ),
+        );
+  }
+
+  Future<void> deleteBulkImportFavorite(String id) async {
+    await (_db.delete(_db.bulkImportFavorites)..where((f) => f.id.equals(id))).go();
+  }
+
+  Stream<List<PersonalFinanceEntry>> watchRecentPersonalFinanceEntries(int limit) {
+    final capped = limit.clamp(1, 50);
+    return (_db.select(_db.personalFinanceEntries)
+          ..orderBy([
+            (e) => OrderingTerm.desc(e.createdAt),
+            (e) => OrderingTerm.desc(e.id),
+          ])
+          ..limit(capped))
+        .watch();
+  }
+
+  Stream<List<LedgerTransactionWithClient>> watchRecentLedgerTransactions(int limit) {
+    final capped = limit.clamp(1, 50);
+    final query = _db.select(_db.ledgerTransactions).join([
+      innerJoin(_db.clients, _db.clients.id.equalsExp(_db.ledgerTransactions.clientId)),
+    ])
+      ..where(_db.clients.archivedAt.isNull())
+      ..where(_db.ledgerTransactions.txStatus.equals(LedgerTxStatus.active.index))
+      ..orderBy([
+        OrderingTerm.desc(_db.ledgerTransactions.effectiveAt),
+        OrderingTerm.desc(_db.ledgerTransactions.createdAt),
+        OrderingTerm.desc(_db.ledgerTransactions.id),
+      ])
+      ..limit(capped);
+    return query.watch().map(
+      (rows) => rows.map((row) {
+        return LedgerTransactionWithClient(
+          transaction: row.readTable(_db.ledgerTransactions),
+          clientName: row.readTable(_db.clients).fullName,
+        );
+      }).toList(),
+    );
+  }
+
   Future<void> setFinanceTrackingStartAt(DateTime? startAt) async {
     await (_db.update(_db.appSettings)..where((s) => s.id.equals(1))).write(
           AppSettingsCompanion(

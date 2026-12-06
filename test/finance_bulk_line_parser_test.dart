@@ -81,6 +81,16 @@ void main() {
     expect(rows.single.title, 'groceries');
   });
 
+  test('d:yesterday uses anchor day', () {
+    final rows = parse('100 snack d:yesterday');
+    expect(rows.single.dayLocal, DateTime(2025, 11, 14));
+  });
+
+  test('d:today and d:lw', () {
+    expect(parse('50 x d:today').single.dayLocal, defaultDay);
+    expect(parse('50 x d:lw').single.dayLocal, DateTime(2025, 11, 8));
+  });
+
   test('gain with plus sign', () {
     final rows = parse('+1200 salary');
     expect(rows.single.target, BulkImportTarget.personalGain);

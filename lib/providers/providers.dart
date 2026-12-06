@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/db/app_database.dart';
 import '../data/ledger_repository.dart';
 import '../data/ledger_types.dart';
+import '../features/finance/bulk_import/bulk_import_line_codec.dart';
+import '../features/finance/bulk_import/bulk_import_recent.dart';
 import '../services/contacts_service.dart';
 import '../services/sync_service.dart';
 import '../utils/balance_display.dart';
@@ -136,6 +138,28 @@ final clientOverdueProvider =
 final personalFinanceFavoritesProvider =
     StreamProvider.autoDispose.family<List<PersonalFinanceFavorite>, PersonalFinanceKind>((ref, kind) {
   return ref.watch(ledgerRepositoryProvider).watchPersonalFinanceFavorites(kind);
+});
+
+final bulkImportFavoritesProvider = StreamProvider.autoDispose<List<BulkImportFavorite>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchBulkImportFavorites();
+});
+
+final bulkImportRecentShortcutsProvider =
+    StreamProvider.autoDispose<List<BulkImportShortcut>>((ref) {
+  final repo = ref.watch(ledgerRepositoryProvider);
+  final settings = ref.watch(appSettingsProvider).valueOrNull;
+  final limit = repo.normalizeBulkImportRecentCount(settings?.bulkImportRecentCount);
+  final expenses = ref.watch(expenseCategoriesProvider('expense')).valueOrNull ?? [];
+  final gains = ref.watch(expenseCategoriesProvider('gain')).valueOrNull ?? [];
+  final wallets = ref.watch(walletAccountsProvider).valueOrNull ?? [];
+
+  return watchMergedBulkImportRecents(
+    repo: repo,
+    limit: limit,
+    expenseCategories: expenses,
+    gainCategories: gains,
+    walletAccounts: wallets,
+  );
 });
 
 final personalFinanceEntriesProvider = StreamProvider.autoDispose

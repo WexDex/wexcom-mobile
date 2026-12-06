@@ -9,7 +9,7 @@ One line = one entry. Flags: d:date cat:category w:wallet
 
 Personal expense (default Pocket):
 1500 lunch
-2200 groceries d:2025-11-10 cat:Food
+2200 groceries d:yesterday cat:Food
 800 transport cat:Transport w:Bank
 
 Personal gain:
@@ -32,8 +32,8 @@ const bulkImportSyntaxExamples = [
     previewLabel: 'Expense · lunch · Pocket · today',
   ),
   BulkImportSyntaxExample(
-    line: '2200 groceries d:2025-11-10 cat:Food',
-    previewLabel: 'Expense · groceries · Food · 10 Nov · Pocket',
+    line: '2200 groceries d:yesterday cat:Food',
+    previewLabel: 'Expense · groceries · Food · yesterday · Pocket',
   ),
   BulkImportSyntaxExample(
     line: '+1200 salary',
@@ -50,7 +50,7 @@ const bulkImportSyntaxExamples = [
 ];
 
 const bulkImportRulesRecap = [
-  'Flags: d: date · cat: category (personal) · w: wallet (personal, default Pocket)',
+  'Flags: d: date (today, yesterday, tomorrow, lastweek/lw, lastmonth/lm, or ISO) · cat: category · w: wallet',
   'Personal: positive amount = expense; + or − amount = gain',
   'Client: line starts with @; + = debt, − = payment, unsigned = debt',
   '# or // comment lines (no amount) are skipped',

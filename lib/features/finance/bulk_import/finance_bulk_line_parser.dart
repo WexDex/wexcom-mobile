@@ -2,6 +2,7 @@ import '../../../data/db/app_database.dart';
 import '../../../data/ledger_repository.dart';
 import '../../../data/ledger_types.dart';
 import '../../../utils/money.dart';
+import 'bulk_import_flag_date.dart';
 import 'bulk_import_models.dart';
 import 'client_name_resolver.dart';
 
@@ -79,7 +80,6 @@ bool _lineHasSignedAmount(String line) {
 
 _ParsedFlags _extractFlags(String line, DateTime today) {
   final flags = _ParsedFlags();
-  var work = line;
 
   final flagRe = RegExp(
     r'\b(d|cat|w):(?:"([^"]+)"|(\S+))',
@@ -90,7 +90,7 @@ _ParsedFlags _extractFlags(String line, DateTime today) {
     final value = (m.group(2) ?? m.group(3))!.trim();
     switch (key) {
       case 'd':
-        final parsed = _parseFlagDate(value);
+        final parsed = parseBulkImportFlagDate(value, today);
         if (parsed != null) flags.dayLocal = parsed;
       case 'cat':
         flags.categoryName = value;
@@ -99,24 +99,6 @@ _ParsedFlags _extractFlags(String line, DateTime today) {
     }
   }
   return flags;
-}
-
-DateTime? _parseFlagDate(String raw) {
-  final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(raw);
-  if (iso != null) {
-    final y = int.parse(iso.group(1)!);
-    final mo = int.parse(iso.group(2)!);
-    final d = int.parse(iso.group(3)!);
-    return DateTime(y, mo, d);
-  }
-  final dmy = RegExp(r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$').firstMatch(raw);
-  if (dmy != null) {
-    final d = int.parse(dmy.group(1)!);
-    final mo = int.parse(dmy.group(2)!);
-    final y = int.parse(dmy.group(3)!);
-    return DateTime(y, mo, d);
-  }
-  return null;
 }
 
 BulkImportDraftLine _parsePersonalLine({
@@ -151,7 +133,9 @@ BulkImportDraftLine _parsePersonalLine({
   }
 
   final amountToken = amountMatch.token;
-  final signedMinor = MoneyFormat.parseMinorUnits(amountToken.replaceAll(' ', ''), fractionDigits: 0);
+  var amountNorm = amountToken.replaceAll(' ', '');
+  if (amountNorm.startsWith('+')) amountNorm = amountNorm.substring(1);
+  final signedMinor = MoneyFormat.parseMinorUnits(amountNorm, fractionDigits: 0);
   if (signedMinor == null || signedMinor == 0) {
     return BulkImportDraftLine(
       sourceLineNumber: lineNo,
@@ -231,13 +215,37 @@ class _AmountMatch {
   final int end;
 }
 
+bool _amountTokenParses(String normalized) {
+  if (MoneyFormat.parseMinorUnits(normalized, fractionDigits: 0) != null) return true;
+  if (normalized.startsWith('+')) {
+    return MoneyFormat.parseMinorUnits(normalized.substring(1), fractionDigits: 0) != null;
+  }
+  return false;
+}
+
+bool _amountTokenHasSign(String token) =>
+    token.startsWith('+') || token.startsWith('-');
+
 _AmountMatch? _findAmountToken(String work) {
   _AmountMatch? best;
   for (final m in _amountPattern.allMatches(work)) {
     final token = m.group(1)!;
     final normalized = token.replaceAll(RegExp(r'[\s]'), '');
-    if (MoneyFormat.parseMinorUnits(normalized, fractionDigits: 0) == null) continue;
-    best = _AmountMatch(token: normalized, start: m.start, end: m.end);
+    if (!_amountTokenParses(normalized)) continue;
+    final candidate = _AmountMatch(token: normalized, start: m.start, end: m.end);
+    if (best == null) {
+      best = candidate;
+      continue;
+    }
+    final bestSigned = _amountTokenHasSign(best.token);
+    final candSigned = _amountTokenHasSign(candidate.token);
+    if (candSigned && !bestSigned) {
+      best = candidate;
+    } else if (!candSigned && bestSigned) {
+      // keep signed match
+    } else {
+      best = candidate;
+    }
   }
   return best;
 }
@@ -306,7 +314,9 @@ BulkImportDraftLine _parseClientLine({
   }
 
   final amountToken = amountMatch.token;
-  final signedMinor = MoneyFormat.parseMinorUnits(amountToken, fractionDigits: 0);
+  var clientAmountNorm = amountToken;
+  if (clientAmountNorm.startsWith('+')) clientAmountNorm = clientAmountNorm.substring(1);
+  final signedMinor = MoneyFormat.parseMinorUnits(clientAmountNorm, fractionDigits: 0);
   if (signedMinor == null || signedMinor == 0) {
     return BulkImportDraftLine(
       sourceLineNumber: lineNo,

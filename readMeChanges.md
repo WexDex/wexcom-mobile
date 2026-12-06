@@ -2,6 +2,19 @@
 
 Newest entries at the top. See [AGENTS.md](AGENTS.md) for how this file is maintained.
 
+## [Unreleased] — 2026-12-06 — Minor
+
+**Summary:** Import from text — flag autocomplete, relative `d:` dates, quick recent/favorite shortcuts with confirm sheet.
+
+**Plan:** Import text UX
+
+**In scope:**
+- Compose autocomplete for `@`, `cat:`, `w:`, `d:`; keywords `yesterday`, `today`, `lw`, etc.
+- Quick add: merged recent entries + line-template favorites (DB v16); editable confirm before save
+- Recent count setting (3–10, default 5) on import screen; star preview rows / long-press recent to favorite
+
+**Not in scope:** JSON backup for import favorites; PF favorites unification
+
 ## [Unreleased] — 2026-11-15 — Minor
 
 **Summary:** Bulk text import — paste or load `.txt`, preview parsed expenses/gains/client txs, then save.

@@ -4,13 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../data/db/app_database.dart';
-import '../../../data/ledger_repository.dart';
-import '../../../data/ledger_types.dart';
 import '../../../providers/providers.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/money.dart';
-import '../personal_finance_editor.dart';
+import 'bulk_import_compose_field.dart';
+import 'bulk_import_line_codec.dart';
 import 'bulk_import_models.dart';
+import 'bulk_import_quick_confirm_sheet.dart';
+import 'bulk_import_quick_section.dart';
 import 'bulk_import_syntax_panel.dart';
 import 'finance_bulk_line_parser.dart';
 
@@ -133,36 +134,12 @@ class _FinanceBulkImportScreenState extends ConsumerState<FinanceBulkImportScree
     final currency = await ref.read(defaultCurrencyProvider.future);
 
     var saved = 0;
-  try {
-      for (final row in _drafts) {
-        if (!row.canCommit) continue;
-        if (row.isPersonal) {
-          await repo.addPersonalFinanceEntry(
-            kind: personalKindFor(row.target),
-            title: row.title,
-            amountMinor: row.amountMinor,
-            currencyCode: currency,
-            categoryId: row.categoryId,
-            accountId: row.accountId,
-            createdAt: personalFinanceCreatedAtUtcForSave(dayLocal: row.dayLocal),
-          );
-        } else {
-          if (row.clientId == null) continue;
-          await repo.insertTransaction(
-            clientId: row.clientId!,
-            amountMinor: row.amountMinor,
-            type: ledgerTypeFor(row.target),
-            note: row.title,
-            createdBy: 'bulk_import',
-            effectiveAt: DateTime(
-              row.dayLocal.year,
-              row.dayLocal.month,
-              row.dayLocal.day,
-            ).toUtc(),
-          );
-        }
-        saved += 1;
-      }
+    try {
+      saved = await commitBulkImportDraftLines(
+        repo: repo,
+        currencyCode: currency,
+        rows: _drafts,
+      );
     } finally {
       if (mounted) setState(() => _committing = false);
     }
@@ -211,20 +188,23 @@ class _FinanceBulkImportScreenState extends ConsumerState<FinanceBulkImportScree
     );
   }
 
+  Future<int> _commitDraftRows(List<BulkImportDraftLine> rows) async {
+    final repo = ref.read(ledgerRepositoryProvider);
+    final currency = await ref.read(defaultCurrencyProvider.future);
+    return commitBulkImportDraftLines(
+      repo: repo,
+      currencyCode: currency,
+      rows: rows,
+    );
+  }
+
   Widget _buildComposeBody() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
-        TextField(
-          controller: _textCtrl,
-          maxLines: 14,
-          decoration: const InputDecoration(
-            hintText: bulkImportComposeHint,
-            hintStyle: TextStyle(color: AppTheme.mutedFg, fontSize: 12, height: 1.35),
-            alignLabelWithHint: true,
-            border: OutlineInputBorder(),
-          ),
-        ),
+        BulkImportComposeField(controller: _textCtrl),
+        const SizedBox(height: 16),
+        BulkImportQuickSection(onCommit: _commitDraftRows),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -288,6 +268,18 @@ class _FinanceBulkImportScreenState extends ConsumerState<FinanceBulkImportScree
                 wallets: wallets,
                 onChanged: (next) => setState(() => _drafts[index] = next),
                 onRemove: () => setState(() => _drafts = List.of(_drafts)..removeAt(index)),
+                onAddFavorite: (line) async {
+                  final label = bulkImportShortcutLabel(line);
+                  await ref.read(ledgerRepositoryProvider).upsertBulkImportFavorite(
+                        label: label,
+                        lineText: line,
+                      );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Added to import favorites')),
+                    );
+                  }
+                },
               );
             },
           ),
@@ -320,6 +312,7 @@ class _DraftRowCard extends StatelessWidget {
     required this.wallets,
     required this.onChanged,
     required this.onRemove,
+    required this.onAddFavorite,
   });
 
   final BulkImportDraftLine row;
@@ -330,6 +323,7 @@ class _DraftRowCard extends StatelessWidget {
   final List<WalletAccount> wallets;
   final ValueChanged<BulkImportDraftLine> onChanged;
   final VoidCallback onRemove;
+  final ValueChanged<String> onAddFavorite;
 
   IconData _statusIcon(BulkImportParseStatus s) => switch (s) {
         BulkImportParseStatus.ok => Icons.check_circle_outline,
@@ -392,9 +386,28 @@ class _DraftRowCard extends StatelessWidget {
                 ),
             ],
           ),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete_outline, color: AppTheme.ledgerDebt),
-            onPressed: onRemove,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.star_outline, color: AppTheme.brandSecondary),
+                tooltip: 'Add to favorites',
+                onPressed: () {
+                  final line = bulkImportLineFromDraft(
+                    row,
+                    expenseCategories: expenseCategories,
+                    gainCategories: gainCategories,
+                    walletAccounts: wallets,
+                    clients: clients,
+                  );
+                  onAddFavorite(line);
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: AppTheme.ledgerDebt),
+                onPressed: onRemove,
+              ),
+            ],
           ),
           children: [
             if (row.isClient) ...[

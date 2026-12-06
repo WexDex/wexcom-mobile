@@ -5180,6 +5180,365 @@ class PersonalFinanceFavoritesCompanion
   }
 }
 
+class $BulkImportFavoritesTable extends BulkImportFavorites
+    with TableInfo<$BulkImportFavoritesTable, BulkImportFavorite> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BulkImportFavoritesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lineTextMeta = const VerificationMeta(
+    'lineText',
+  );
+  @override
+  late final GeneratedColumn<String> lineText = GeneratedColumn<String>(
+    'line_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    label,
+    lineText,
+    sortOrder,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bulk_import_favorites';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BulkImportFavorite> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('line_text')) {
+      context.handle(
+        _lineTextMeta,
+        lineText.isAcceptableOrUnknown(data['line_text']!, _lineTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lineTextMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BulkImportFavorite map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BulkImportFavorite(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      lineText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}line_text'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BulkImportFavoritesTable createAlias(String alias) {
+    return $BulkImportFavoritesTable(attachedDatabase, alias);
+  }
+}
+
+class BulkImportFavorite extends DataClass
+    implements Insertable<BulkImportFavorite> {
+  final String id;
+  final String label;
+  final String lineText;
+  final int sortOrder;
+  final DateTime createdAt;
+  const BulkImportFavorite({
+    required this.id,
+    required this.label,
+    required this.lineText,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['label'] = Variable<String>(label);
+    map['line_text'] = Variable<String>(lineText);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  BulkImportFavoritesCompanion toCompanion(bool nullToAbsent) {
+    return BulkImportFavoritesCompanion(
+      id: Value(id),
+      label: Value(label),
+      lineText: Value(lineText),
+      sortOrder: Value(sortOrder),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory BulkImportFavorite.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BulkImportFavorite(
+      id: serializer.fromJson<String>(json['id']),
+      label: serializer.fromJson<String>(json['label']),
+      lineText: serializer.fromJson<String>(json['lineText']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'label': serializer.toJson<String>(label),
+      'lineText': serializer.toJson<String>(lineText),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  BulkImportFavorite copyWith({
+    String? id,
+    String? label,
+    String? lineText,
+    int? sortOrder,
+    DateTime? createdAt,
+  }) => BulkImportFavorite(
+    id: id ?? this.id,
+    label: label ?? this.label,
+    lineText: lineText ?? this.lineText,
+    sortOrder: sortOrder ?? this.sortOrder,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  BulkImportFavorite copyWithCompanion(BulkImportFavoritesCompanion data) {
+    return BulkImportFavorite(
+      id: data.id.present ? data.id.value : this.id,
+      label: data.label.present ? data.label.value : this.label,
+      lineText: data.lineText.present ? data.lineText.value : this.lineText,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BulkImportFavorite(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('lineText: $lineText, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, label, lineText, sortOrder, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BulkImportFavorite &&
+          other.id == this.id &&
+          other.label == this.label &&
+          other.lineText == this.lineText &&
+          other.sortOrder == this.sortOrder &&
+          other.createdAt == this.createdAt);
+}
+
+class BulkImportFavoritesCompanion extends UpdateCompanion<BulkImportFavorite> {
+  final Value<String> id;
+  final Value<String> label;
+  final Value<String> lineText;
+  final Value<int> sortOrder;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const BulkImportFavoritesCompanion({
+    this.id = const Value.absent(),
+    this.label = const Value.absent(),
+    this.lineText = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BulkImportFavoritesCompanion.insert({
+    required String id,
+    required String label,
+    required String lineText,
+    this.sortOrder = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       label = Value(label),
+       lineText = Value(lineText),
+       createdAt = Value(createdAt);
+  static Insertable<BulkImportFavorite> custom({
+    Expression<String>? id,
+    Expression<String>? label,
+    Expression<String>? lineText,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (label != null) 'label': label,
+      if (lineText != null) 'line_text': lineText,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BulkImportFavoritesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? label,
+    Value<String>? lineText,
+    Value<int>? sortOrder,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return BulkImportFavoritesCompanion(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      lineText: lineText ?? this.lineText,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (lineText.present) {
+      map['line_text'] = Variable<String>(lineText.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BulkImportFavoritesCompanion(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('lineText: $lineText, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingsTable extends AppSettings
     with TableInfo<$AppSettingsTable, AppSetting> {
   @override
@@ -5586,6 +5945,17 @@ class $AppSettingsTable extends AppSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(21),
   );
+  static const VerificationMeta _bulkImportRecentCountMeta =
+      const VerificationMeta('bulkImportRecentCount');
+  @override
+  late final GeneratedColumn<int> bulkImportRecentCount = GeneratedColumn<int>(
+    'bulk_import_recent_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(5),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5620,6 +5990,7 @@ class $AppSettingsTable extends AppSettings
     financeTrackingStartAt,
     notifFinanceDailyEnabled,
     notifFinanceDailyHour,
+    bulkImportRecentCount,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5915,6 +6286,15 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('bulk_import_recent_count')) {
+      context.handle(
+        _bulkImportRecentCountMeta,
+        bulkImportRecentCount.isAcceptableOrUnknown(
+          data['bulk_import_recent_count']!,
+          _bulkImportRecentCountMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -6052,6 +6432,10 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.int,
         data['${effectivePrefix}notif_finance_daily_hour'],
       )!,
+      bulkImportRecentCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bulk_import_recent_count'],
+      )!,
     );
   }
 
@@ -6094,6 +6478,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   final DateTime? financeTrackingStartAt;
   final bool notifFinanceDailyEnabled;
   final int notifFinanceDailyHour;
+  final int bulkImportRecentCount;
   const AppSetting({
     required this.id,
     required this.defaultCurrencyCode,
@@ -6127,6 +6512,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     this.financeTrackingStartAt,
     required this.notifFinanceDailyEnabled,
     required this.notifFinanceDailyHour,
+    required this.bulkImportRecentCount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6193,6 +6579,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       notifFinanceDailyEnabled,
     );
     map['notif_finance_daily_hour'] = Variable<int>(notifFinanceDailyHour);
+    map['bulk_import_recent_count'] = Variable<int>(bulkImportRecentCount);
     return map;
   }
 
@@ -6250,6 +6637,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           : Value(financeTrackingStartAt),
       notifFinanceDailyEnabled: Value(notifFinanceDailyEnabled),
       notifFinanceDailyHour: Value(notifFinanceDailyHour),
+      bulkImportRecentCount: Value(bulkImportRecentCount),
     );
   }
 
@@ -6321,6 +6709,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       notifFinanceDailyHour: serializer.fromJson<int>(
         json['notifFinanceDailyHour'],
       ),
+      bulkImportRecentCount: serializer.fromJson<int>(
+        json['bulkImportRecentCount'],
+      ),
     );
   }
   @override
@@ -6373,6 +6764,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
         notifFinanceDailyEnabled,
       ),
       'notifFinanceDailyHour': serializer.toJson<int>(notifFinanceDailyHour),
+      'bulkImportRecentCount': serializer.toJson<int>(bulkImportRecentCount),
     };
   }
 
@@ -6409,6 +6801,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     Value<DateTime?> financeTrackingStartAt = const Value.absent(),
     bool? notifFinanceDailyEnabled,
     int? notifFinanceDailyHour,
+    int? bulkImportRecentCount,
   }) => AppSetting(
     id: id ?? this.id,
     defaultCurrencyCode: defaultCurrencyCode ?? this.defaultCurrencyCode,
@@ -6461,6 +6854,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     notifFinanceDailyEnabled:
         notifFinanceDailyEnabled ?? this.notifFinanceDailyEnabled,
     notifFinanceDailyHour: notifFinanceDailyHour ?? this.notifFinanceDailyHour,
+    bulkImportRecentCount: bulkImportRecentCount ?? this.bulkImportRecentCount,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
@@ -6558,6 +6952,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       notifFinanceDailyHour: data.notifFinanceDailyHour.present
           ? data.notifFinanceDailyHour.value
           : this.notifFinanceDailyHour,
+      bulkImportRecentCount: data.bulkImportRecentCount.present
+          ? data.bulkImportRecentCount.value
+          : this.bulkImportRecentCount,
     );
   }
 
@@ -6597,7 +6994,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ..write('lastJsonExportAt: $lastJsonExportAt, ')
           ..write('financeTrackingStartAt: $financeTrackingStartAt, ')
           ..write('notifFinanceDailyEnabled: $notifFinanceDailyEnabled, ')
-          ..write('notifFinanceDailyHour: $notifFinanceDailyHour')
+          ..write('notifFinanceDailyHour: $notifFinanceDailyHour, ')
+          ..write('bulkImportRecentCount: $bulkImportRecentCount')
           ..write(')'))
         .toString();
   }
@@ -6636,6 +7034,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     financeTrackingStartAt,
     notifFinanceDailyEnabled,
     notifFinanceDailyHour,
+    bulkImportRecentCount,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -6673,7 +7072,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           other.lastJsonExportAt == this.lastJsonExportAt &&
           other.financeTrackingStartAt == this.financeTrackingStartAt &&
           other.notifFinanceDailyEnabled == this.notifFinanceDailyEnabled &&
-          other.notifFinanceDailyHour == this.notifFinanceDailyHour);
+          other.notifFinanceDailyHour == this.notifFinanceDailyHour &&
+          other.bulkImportRecentCount == this.bulkImportRecentCount);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
@@ -6709,6 +7109,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<DateTime?> financeTrackingStartAt;
   final Value<bool> notifFinanceDailyEnabled;
   final Value<int> notifFinanceDailyHour;
+  final Value<int> bulkImportRecentCount;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.defaultCurrencyCode = const Value.absent(),
@@ -6742,6 +7143,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.financeTrackingStartAt = const Value.absent(),
     this.notifFinanceDailyEnabled = const Value.absent(),
     this.notifFinanceDailyHour = const Value.absent(),
+    this.bulkImportRecentCount = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -6776,6 +7178,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.financeTrackingStartAt = const Value.absent(),
     this.notifFinanceDailyEnabled = const Value.absent(),
     this.notifFinanceDailyHour = const Value.absent(),
+    this.bulkImportRecentCount = const Value.absent(),
   });
   static Insertable<AppSetting> custom({
     Expression<int>? id,
@@ -6810,6 +7213,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Expression<DateTime>? financeTrackingStartAt,
     Expression<bool>? notifFinanceDailyEnabled,
     Expression<int>? notifFinanceDailyHour,
+    Expression<int>? bulkImportRecentCount,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -6858,6 +7262,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
         'notif_finance_daily_enabled': notifFinanceDailyEnabled,
       if (notifFinanceDailyHour != null)
         'notif_finance_daily_hour': notifFinanceDailyHour,
+      if (bulkImportRecentCount != null)
+        'bulk_import_recent_count': bulkImportRecentCount,
     });
   }
 
@@ -6894,6 +7300,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<DateTime?>? financeTrackingStartAt,
     Value<bool>? notifFinanceDailyEnabled,
     Value<int>? notifFinanceDailyHour,
+    Value<int>? bulkImportRecentCount,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
@@ -6937,6 +7344,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           notifFinanceDailyEnabled ?? this.notifFinanceDailyEnabled,
       notifFinanceDailyHour:
           notifFinanceDailyHour ?? this.notifFinanceDailyHour,
+      bulkImportRecentCount:
+          bulkImportRecentCount ?? this.bulkImportRecentCount,
     );
   }
 
@@ -7059,6 +7468,11 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
         notifFinanceDailyHour.value,
       );
     }
+    if (bulkImportRecentCount.present) {
+      map['bulk_import_recent_count'] = Variable<int>(
+        bulkImportRecentCount.value,
+      );
+    }
     return map;
   }
 
@@ -7098,7 +7512,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           ..write('lastJsonExportAt: $lastJsonExportAt, ')
           ..write('financeTrackingStartAt: $financeTrackingStartAt, ')
           ..write('notifFinanceDailyEnabled: $notifFinanceDailyEnabled, ')
-          ..write('notifFinanceDailyHour: $notifFinanceDailyHour')
+          ..write('notifFinanceDailyHour: $notifFinanceDailyHour, ')
+          ..write('bulkImportRecentCount: $bulkImportRecentCount')
           ..write(')'))
         .toString();
   }
@@ -12105,6 +12520,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $PersonalFinanceEntriesTable(this);
   late final $PersonalFinanceFavoritesTable personalFinanceFavorites =
       $PersonalFinanceFavoritesTable(this);
+  late final $BulkImportFavoritesTable bulkImportFavorites =
+      $BulkImportFavoritesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $TransactionTemplatesTable transactionTemplates =
       $TransactionTemplatesTable(this);
@@ -12167,6 +12584,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     walletAccounts,
     personalFinanceEntries,
     personalFinanceFavorites,
+    bulkImportFavorites,
     appSettings,
     transactionTemplates,
     auditLog,
@@ -16416,6 +16834,222 @@ typedef $$PersonalFinanceFavoritesTableProcessedTableManager =
       PersonalFinanceFavorite,
       PrefetchHooks Function({bool accountId})
     >;
+typedef $$BulkImportFavoritesTableCreateCompanionBuilder =
+    BulkImportFavoritesCompanion Function({
+      required String id,
+      required String label,
+      required String lineText,
+      Value<int> sortOrder,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$BulkImportFavoritesTableUpdateCompanionBuilder =
+    BulkImportFavoritesCompanion Function({
+      Value<String> id,
+      Value<String> label,
+      Value<String> lineText,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$BulkImportFavoritesTableFilterComposer
+    extends Composer<_$AppDatabase, $BulkImportFavoritesTable> {
+  $$BulkImportFavoritesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lineText => $composableBuilder(
+    column: $table.lineText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BulkImportFavoritesTableOrderingComposer
+    extends Composer<_$AppDatabase, $BulkImportFavoritesTable> {
+  $$BulkImportFavoritesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lineText => $composableBuilder(
+    column: $table.lineText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BulkImportFavoritesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BulkImportFavoritesTable> {
+  $$BulkImportFavoritesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get lineText =>
+      $composableBuilder(column: $table.lineText, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$BulkImportFavoritesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BulkImportFavoritesTable,
+          BulkImportFavorite,
+          $$BulkImportFavoritesTableFilterComposer,
+          $$BulkImportFavoritesTableOrderingComposer,
+          $$BulkImportFavoritesTableAnnotationComposer,
+          $$BulkImportFavoritesTableCreateCompanionBuilder,
+          $$BulkImportFavoritesTableUpdateCompanionBuilder,
+          (
+            BulkImportFavorite,
+            BaseReferences<
+              _$AppDatabase,
+              $BulkImportFavoritesTable,
+              BulkImportFavorite
+            >,
+          ),
+          BulkImportFavorite,
+          PrefetchHooks Function()
+        > {
+  $$BulkImportFavoritesTableTableManager(
+    _$AppDatabase db,
+    $BulkImportFavoritesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BulkImportFavoritesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BulkImportFavoritesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$BulkImportFavoritesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String> lineText = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BulkImportFavoritesCompanion(
+                id: id,
+                label: label,
+                lineText: lineText,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String label,
+                required String lineText,
+                Value<int> sortOrder = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BulkImportFavoritesCompanion.insert(
+                id: id,
+                label: label,
+                lineText: lineText,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BulkImportFavoritesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BulkImportFavoritesTable,
+      BulkImportFavorite,
+      $$BulkImportFavoritesTableFilterComposer,
+      $$BulkImportFavoritesTableOrderingComposer,
+      $$BulkImportFavoritesTableAnnotationComposer,
+      $$BulkImportFavoritesTableCreateCompanionBuilder,
+      $$BulkImportFavoritesTableUpdateCompanionBuilder,
+      (
+        BulkImportFavorite,
+        BaseReferences<
+          _$AppDatabase,
+          $BulkImportFavoritesTable,
+          BulkImportFavorite
+        >,
+      ),
+      BulkImportFavorite,
+      PrefetchHooks Function()
+    >;
 typedef $$AppSettingsTableCreateCompanionBuilder =
     AppSettingsCompanion Function({
       Value<int> id,
@@ -16450,6 +17084,7 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<DateTime?> financeTrackingStartAt,
       Value<bool> notifFinanceDailyEnabled,
       Value<int> notifFinanceDailyHour,
+      Value<int> bulkImportRecentCount,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -16485,6 +17120,7 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<DateTime?> financeTrackingStartAt,
       Value<bool> notifFinanceDailyEnabled,
       Value<int> notifFinanceDailyHour,
+      Value<int> bulkImportRecentCount,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -16653,6 +17289,11 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<int> get notifFinanceDailyHour => $composableBuilder(
     column: $table.notifFinanceDailyHour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bulkImportRecentCount => $composableBuilder(
+    column: $table.bulkImportRecentCount,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -16825,6 +17466,11 @@ class $$AppSettingsTableOrderingComposer
     column: $table.notifFinanceDailyHour,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get bulkImportRecentCount => $composableBuilder(
+    column: $table.bulkImportRecentCount,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -16993,6 +17639,11 @@ class $$AppSettingsTableAnnotationComposer
     column: $table.notifFinanceDailyHour,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get bulkImportRecentCount => $composableBuilder(
+    column: $table.bulkImportRecentCount,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableManager
@@ -17058,6 +17709,7 @@ class $$AppSettingsTableTableManager
                 Value<DateTime?> financeTrackingStartAt = const Value.absent(),
                 Value<bool> notifFinanceDailyEnabled = const Value.absent(),
                 Value<int> notifFinanceDailyHour = const Value.absent(),
+                Value<int> bulkImportRecentCount = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 defaultCurrencyCode: defaultCurrencyCode,
@@ -17091,6 +17743,7 @@ class $$AppSettingsTableTableManager
                 financeTrackingStartAt: financeTrackingStartAt,
                 notifFinanceDailyEnabled: notifFinanceDailyEnabled,
                 notifFinanceDailyHour: notifFinanceDailyHour,
+                bulkImportRecentCount: bulkImportRecentCount,
               ),
           createCompanionCallback:
               ({
@@ -17126,6 +17779,7 @@ class $$AppSettingsTableTableManager
                 Value<DateTime?> financeTrackingStartAt = const Value.absent(),
                 Value<bool> notifFinanceDailyEnabled = const Value.absent(),
                 Value<int> notifFinanceDailyHour = const Value.absent(),
+                Value<int> bulkImportRecentCount = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 defaultCurrencyCode: defaultCurrencyCode,
@@ -17159,6 +17813,7 @@ class $$AppSettingsTableTableManager
                 financeTrackingStartAt: financeTrackingStartAt,
                 notifFinanceDailyEnabled: notifFinanceDailyEnabled,
                 notifFinanceDailyHour: notifFinanceDailyHour,
+                bulkImportRecentCount: bulkImportRecentCount,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -20139,6 +20794,8 @@ class $AppDatabaseManager {
         _db,
         _db.personalFinanceFavorites,
       );
+  $$BulkImportFavoritesTableTableManager get bulkImportFavorites =>
+      $$BulkImportFavoritesTableTableManager(_db, _db.bulkImportFavorites);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
   $$TransactionTemplatesTableTableManager get transactionTemplates =>
