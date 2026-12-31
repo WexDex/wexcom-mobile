@@ -46,6 +46,7 @@ List<BulkImportDraftLine> parseBulkImportText({
         raw: raw,
         trimmed: trimmed,
         clients: clients,
+        walletAccounts: walletAccounts,
         today: today,
       ));
     } else {
@@ -255,6 +256,7 @@ BulkImportDraftLine _parseClientLine({
   required String raw,
   required String trimmed,
   required List<Client> clients,
+  required List<WalletAccount> walletAccounts,
   required DateTime today,
 }) {
   final flags = _extractFlags(trimmed, today);
@@ -355,6 +357,17 @@ BulkImportDraftLine _parseClientLine({
     if (status != BulkImportParseStatus.error) status = BulkImportParseStatus.warning;
   }
 
+  var accountId = '';
+  if (flags.walletName != null) {
+    final acc = _matchWallet(flags.walletName!, walletAccounts);
+    if (acc != null) {
+      accountId = acc.id;
+    } else {
+      messages.add('Unknown wallet "${flags.walletName}" — ledger only');
+      if (status != BulkImportParseStatus.error) status = BulkImportParseStatus.warning;
+    }
+  }
+
   return BulkImportDraftLine(
     sourceLineNumber: lineNo,
     rawLine: raw,
@@ -362,6 +375,7 @@ BulkImportDraftLine _parseClientLine({
     title: note,
     amountMinor: amountMinor,
     dayLocal: flags.dayLocal ?? today,
+    accountId: accountId,
     clientId: match.clientId,
     clientNameHint: clientQuery,
     status: status,

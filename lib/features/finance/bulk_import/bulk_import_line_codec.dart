@@ -64,7 +64,14 @@ String bulkImportLineFromDraft(
         clients.where((c) => c.id == draft.clientId).map((c) => c.fullName).firstOrNull ??
         '?';
     final sign = draft.target == BulkImportTarget.clientPayment ? '-' : '+';
-    final flags = _formatFlags(dayLocal: draft.dayLocal, anchorDay: today);
+    final wallet = draft.accountId.isEmpty
+        ? null
+        : walletAccounts.where((w) => w.id == draft.accountId).firstOrNull;
+    final flags = _formatFlags(
+      dayLocal: draft.dayLocal,
+      anchorDay: today,
+      walletName: wallet?.name,
+    );
     return '@$clientName $sign${draft.amountMinor} ${draft.title}$flags'.trim();
   }
 
@@ -140,6 +147,7 @@ String bulkImportLineFromLedgerRow({
     dayLocal: day,
     clientId: transaction.clientId,
     clientNameHint: clientName,
+    accountId: transaction.accountId ?? '',
   );
   return bulkImportLineFromDraft(
     draft,

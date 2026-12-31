@@ -15,7 +15,9 @@ import '../utils/subscription_schedule.dart';
 /// Default wallet when no account is chosen on a personal finance entry.
 const kDefaultPocketAccountId = 'wallet-cash';
 
-const _personalFinanceWalletSource = 'personal_finance';
+const kPersonalFinanceWalletSource = 'personal_finance';
+const _personalFinanceWalletSource = kPersonalFinanceWalletSource;
+const kClientTxWalletSource = 'client_tx';
 
 class LifetimeTotals {
   const LifetimeTotals({
@@ -137,6 +139,44 @@ class SyncSettingsData {
   final String? lastUploadSha256;
   final DateTime? lastDownloadAt;
   final DateTime? lastServerOkAt;
+}
+
+class SyncLoginPreset {
+  const SyncLoginPreset({
+    required this.serverUrl,
+    required this.username,
+  });
+
+  final String serverUrl;
+  final String username;
+
+  String get dedupeKey => '${serverUrl.trim().toLowerCase()}|${username.trim()}';
+
+  Map<String, String> toJson() => {
+        'url': serverUrl,
+        'username': username,
+      };
+
+  static List<SyncLoginPreset> listFromJson(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map>()
+          .map((e) {
+            final url = (e['url'] ?? e['serverUrl'] ?? '').toString().trim();
+            final user = (e['username'] ?? '').toString().trim();
+            if (url.isEmpty || user.isEmpty) return null;
+            return SyncLoginPreset(serverUrl: url, username: user);
+          })
+          .whereType<SyncLoginPreset>()
+          .take(3)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
 }
 
 class LedgerRepository {
@@ -397,6 +437,97 @@ class LedgerRepository {
       note: 'Reversed',
       source: _personalFinanceWalletSource,
       referenceId: entryId,
+    );
+  }
+
+  Future<bool> _hasClientTxWalletSync(String transactionId) async {
+    final row = await (_db.select(_db.walletLedgerEntries)
+          ..where(
+            (e) =>
+                e.referenceId.equals(transactionId) &
+                e.source.equals(kClientTxWalletSource),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  /// Null / blank → no wallet. Missing wallet → [StateError].
+  Future<String?> _resolveOptionalWalletAccountId(String? accountId) async {
+    final trimmed = accountId?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final account = await (_db.select(_db.walletAccounts)
+          ..where((a) => a.id.equals(trimmed)))
+        .getSingleOrNull();
+    if (account == null) {
+      throw StateError('Wallet not found');
+    }
+    return trimmed;
+  }
+
+  Future<int> _walletDeltaForDefaultAmount(String accountId, int defaultAmountMinor) async {
+    final account = await (_db.select(_db.walletAccounts)
+          ..where((a) => a.id.equals(accountId)))
+        .getSingleOrNull();
+    if (account == null) {
+      throw StateError('Wallet not found');
+    }
+    final defaultCode = await defaultCurrencyCode();
+    if (account.currencyCode.toUpperCase() == defaultCode) return defaultAmountMinor;
+    final rate = await currentRateFor(account.currencyCode);
+    if (rate == null || rate <= 0) return defaultAmountMinor;
+    final currency = await (_db.select(_db.managedCurrencies)
+          ..where((c) => c.code.equals(account.currencyCode.toUpperCase())))
+        .getSingleOrNull();
+    final frac = currency?.fractionDigits ?? 0;
+    final major = convertDefaultMinorToForeignMajor(
+      defaultMinor: defaultAmountMinor,
+      rate: rate,
+      defaultFractionDigits: 0,
+    );
+    return (major * (frac > 0 ? _pow10(frac) : 1)).round();
+  }
+
+  Future<void> _syncClientTxWallet({
+    required String transactionId,
+    required LedgerTxType type,
+    required int amountMinor,
+    required String accountId,
+    String? note,
+    FromCurrencySnapshot? fromCurrency,
+  }) async {
+    final walletAmount = await _walletDeltaForDefaultAmount(accountId, amountMinor);
+    final delta = type == LedgerTxType.payment ? walletAmount : -walletAmount;
+    if (delta == 0) return;
+    await adjustWalletDelta(
+      accountId,
+      delta,
+      note: note,
+      source: kClientTxWalletSource,
+      referenceId: transactionId,
+      fromCurrency: fromCurrency,
+    );
+  }
+
+  Future<void> _reverseClientTxWallet({
+    required String transactionId,
+    required LedgerTxType type,
+    required int amountMinor,
+    required String accountId,
+  }) async {
+    final account = await (_db.select(_db.walletAccounts)
+          ..where((a) => a.id.equals(accountId)))
+        .getSingleOrNull();
+    if (account == null) return;
+    final walletAmount = await _walletDeltaForDefaultAmount(accountId, amountMinor);
+    final delta = type == LedgerTxType.payment ? -walletAmount : walletAmount;
+    if (delta == 0) return;
+    await adjustWalletDelta(
+      accountId,
+      delta,
+      note: 'Reversed',
+      source: kClientTxWalletSource,
+      referenceId: transactionId,
     );
   }
 
@@ -710,6 +841,7 @@ class LedgerRepository {
             'note': tx.note,
             'createdAt': tx.createdAt.toIso8601String(),
             'effectiveAt': tx.effectiveAt?.toIso8601String(),
+            if (tx.accountId != null) 'accountId': tx.accountId,
             'tags': txTagNames,
           };
         }).toList();
@@ -1030,10 +1162,12 @@ class LedgerRepository {
     int attachmentsCount = 0,
     List<String> tagIds = const [],
     FromCurrencySnapshot? fromCurrency,
+    String? accountId,
   }) async {
     if (amountMinor <= 0) {
       throw ArgumentError.value(amountMinor, 'amountMinor', 'must be positive');
     }
+    final resolvedAccount = await _resolveOptionalWalletAccountId(accountId);
     final defaultCode = await defaultCurrencyCode();
     final id = _uuid.v4();
     final now = DateTime.now().toUtc();
@@ -1060,6 +1194,7 @@ class LedgerRepository {
               createdAt: createdAt,
               updatedAt: createdAt,
               note: Value(note),
+              accountId: Value(resolvedAccount),
             ),
           );
       if (tagIds.isNotEmpty) {
@@ -1067,11 +1202,22 @@ class LedgerRepository {
       }
       await _recordQuickAction(type, amountMinor);
       await _refreshPostingSnapshots(clientId);
+      if (resolvedAccount != null) {
+        await _syncClientTxWallet(
+          transactionId: id,
+          type: type,
+          amountMinor: amountMinor,
+          accountId: resolvedAccount,
+          note: note,
+          fromCurrency: fromCurrency,
+        );
+      }
     });
     await logAction('create_tx', 'transaction', id, detail: {
       'clientId': clientId,
       'amountMinor': amountMinor,
       'type': type.name,
+      if (resolvedAccount != null) 'accountId': resolvedAccount,
     });
   }
 
@@ -1085,6 +1231,8 @@ class LedgerRepository {
     DateTime? dueAt,
     FromCurrencySnapshot? fromCurrency,
     bool clearFromCurrency = false,
+    String? accountId,
+    bool setAccountId = false,
   }) async {
     if (amountMinor <= 0) {
       throw ArgumentError.value(amountMinor, 'amountMinor', 'must be positive');
@@ -1095,7 +1243,20 @@ class LedgerRepository {
       throw StateError('Transaction not found or not active');
     }
 
+    final nextAccount = setAccountId
+        ? await _resolveOptionalWalletAccountId(accountId)
+        : tx.accountId;
+    final hadWalletSync = await _hasClientTxWalletSync(id);
+
     await _db.transaction(() async {
+      if (hadWalletSync && tx.accountId != null) {
+        await _reverseClientTxWallet(
+          transactionId: id,
+          type: LedgerTxType.fromInt(tx.txType),
+          amountMinor: tx.amountMinor,
+          accountId: tx.accountId!,
+        );
+      }
       await (_db.update(_db.ledgerTransactions)..where((t) => t.id.equals(id))).write(
             LedgerTransactionsCompanion(
               amountMinor: Value(amountMinor),
@@ -1108,6 +1269,7 @@ class LedgerRepository {
                   : fromCurrency == null
                       ? const Value.absent()
                       : Value(fromCurrency.toJsonString()),
+              accountId: setAccountId ? Value(nextAccount) : const Value.absent(),
               updatedAt: Value(now),
             ),
           );
@@ -1116,10 +1278,21 @@ class LedgerRepository {
       }
       await _recordQuickAction(type, amountMinor);
       await _refreshPostingSnapshots(tx.clientId);
+      if (nextAccount != null) {
+        await _syncClientTxWallet(
+          transactionId: id,
+          type: type,
+          amountMinor: amountMinor,
+          accountId: nextAccount,
+          note: note,
+          fromCurrency: fromCurrency,
+        );
+      }
     });
     await logAction('update_tx', 'transaction', id, detail: {
       'amountMinor': amountMinor,
       'type': type.name,
+      if (nextAccount != null) 'accountId': nextAccount,
     });
   }
 
@@ -1202,6 +1375,14 @@ class LedgerRepository {
           );
 
       await _refreshPostingSnapshots(tx.clientId);
+      if (tx.accountId != null && await _hasClientTxWalletSync(id)) {
+        await _reverseClientTxWallet(
+          transactionId: id,
+          type: LedgerTxType.fromInt(tx.txType),
+          amountMinor: tx.amountMinor,
+          accountId: tx.accountId!,
+        );
+      }
     });
     await logAction('cancel_tx', 'transaction', id);
   }
@@ -1594,6 +1775,16 @@ class LedgerRepository {
       ..where(_db.transactionTags.transactionId.equals(txId))
       ..orderBy([OrderingTerm.asc(_db.tags.name)]);
     return query.watch().map((rows) => rows.map((r) => r.readTable(_db.tags)).toList());
+  }
+
+  Stream<Map<String, Set<String>>> watchTransactionTagIds() {
+    return _db.select(_db.transactionTags).watch().map((rows) {
+      final map = <String, Set<String>>{};
+      for (final row in rows) {
+        map.putIfAbsent(row.transactionId, () => <String>{}).add(row.tagId);
+      }
+      return map;
+    });
   }
 
   Future<void> _replaceTransactionTags(String txId, List<String> tagIds) async {
@@ -2026,6 +2217,7 @@ class LedgerRepository {
                   updatedAt: DateTime.now().toUtc(),
                   effectiveAt: Value(tx.effectiveAt ?? tx.createdAt),
                   note: Value(tx.note),
+                  accountId: Value(tx.accountId),
                 ),
               );
 
@@ -3080,6 +3272,49 @@ class LedgerRepository {
         .watch();
   }
 
+  Future<void> saveSyncLoginPresets(List<SyncLoginPreset> presets) async {
+    final capped = presets.take(3).toList();
+    await (_db.update(_db.appSettings)..where((s) => s.id.equals(1))).write(
+          AppSettingsCompanion(
+            syncLoginPresetsJson: Value(jsonEncode(capped.map((p) => p.toJson()).toList())),
+          ),
+        );
+  }
+
+  Future<List<SyncLoginPreset>> syncLoginPresets() async {
+    final row = await _db.select(_db.appSettings).getSingleOrNull();
+    return SyncLoginPreset.listFromJson(row?.syncLoginPresetsJson);
+  }
+
+  Stream<List<SyncLoginPreset>> watchSyncLoginPresets() {
+    return _db.select(_db.appSettings).watchSingleOrNull().map(
+          (row) => SyncLoginPreset.listFromJson(row?.syncLoginPresetsJson),
+        );
+  }
+
+  Future<void> rememberSyncLoginPreset({
+    required String serverUrl,
+    required String username,
+  }) async {
+    final url = serverUrl.trim();
+    final user = username.trim();
+    if (url.isEmpty || user.isEmpty) return;
+    final existing = await syncLoginPresets();
+    final key = '${url.toLowerCase()}|$user';
+    final next = <SyncLoginPreset>[
+      SyncLoginPreset(serverUrl: url, username: user),
+      ...existing.where((p) => p.dedupeKey != key),
+    ].take(3).toList();
+    await saveSyncLoginPresets(next);
+  }
+
+  Future<void> removeSyncLoginPreset(SyncLoginPreset preset) async {
+    final existing = await syncLoginPresets();
+    await saveSyncLoginPresets(
+      existing.where((p) => p.dedupeKey != preset.dedupeKey).toList(),
+    );
+  }
+
   Future<int> convertWalletToDefaultMinor(int balanceMinor, String currencyCode) async {
     final defaultCode = await defaultCurrencyCode();
     if (currencyCode.toUpperCase() == defaultCode) return balanceMinor;
@@ -3356,6 +3591,7 @@ class _ImportedTransactionPayload {
     required this.currencyCode,
     required this.fromCurrencyJson,
     required this.tags,
+    this.accountId,
   });
 
   final String? sourceTransactionId;
@@ -3368,6 +3604,7 @@ class _ImportedTransactionPayload {
   final String? currencyCode;
   final String? fromCurrencyJson;
   final List<_ImportedTagPayload> tags;
+  final String? accountId;
 
   factory _ImportedTransactionPayload.fromMap(Map<String, dynamic> map) {
     final amountMinor = (map['amountMinor'] as num?)?.toInt();
@@ -3412,6 +3649,7 @@ class _ImportedTransactionPayload {
       currencyCode: map['currencyCode']?.toString(),
       fromCurrencyJson: fromCurrencyJson,
       tags: tags,
+      accountId: map['accountId']?.toString(),
     );
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wexcom_mobile/data/db/app_database.dart';
-import 'package:wexcom_mobile/data/ledger_repository.dart';
 import 'package:wexcom_mobile/data/ledger_types.dart';
 import 'package:wexcom_mobile/features/finance/bulk_import/bulk_import_line_codec.dart';
 import 'package:wexcom_mobile/features/finance/bulk_import/bulk_import_models.dart';
@@ -67,6 +66,7 @@ void main() {
         dayLocal: DateTime(2025, 11, 10),
         clientId: 'cl1',
         clientNameHint: 'Ahmed',
+        accountId: '',
       ),
       expenseCategories: expenses,
       gainCategories: gains,

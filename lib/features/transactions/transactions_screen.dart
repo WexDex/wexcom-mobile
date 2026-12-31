@@ -40,6 +40,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   String? _selectedClientId;
   String _searchQuery = '';
   final Set<_TxTypeFilter> _typeFilters = {};
+  final Set<String> _tagFilters = {};
   final TextEditingController _searchCtrl = TextEditingController();
   bool _handledWidgetLaunch = false;
 
@@ -79,6 +80,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       }).toList();
     }
 
+    if (_tagFilters.isNotEmpty) {
+      final tagMap = ref.read(transactionTagIdsProvider).valueOrNull ?? {};
+      result = result.where((r) {
+        final ids = tagMap[r.transaction.id] ?? const <String>{};
+        return ids.any(_tagFilters.contains);
+      }).toList();
+    }
+
     // Text search
     final q = _searchQuery.trim().toLowerCase();
     if (q.isNotEmpty) {
@@ -97,6 +106,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   Widget build(BuildContext context) {
     final txAsync = ref.watch(allTransactionsProvider(_selectedClientId));
     final clientsAsync = ref.watch(activeClientsProvider);
+    final tagsAsync = ref.watch(transactionScopeTagsProvider);
+    ref.watch(transactionTagIdsProvider);
     final code = ref.watch(defaultCurrencyProvider).valueOrNull ?? 'DZD';
     final theme = Theme.of(context);
 
@@ -138,12 +149,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ),
           ),
           // ── Filter chips ─────────────────────────────────────────────────
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                // Client filter chip
                 clientsAsync.when(
                   data: (clients) {
                     final clientName = _selectedClientId == null
@@ -166,14 +177,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   loading: () => const SizedBox.shrink(),
                   error: (_, __) => const SizedBox.shrink(),
                 ),
-                const SizedBox(width: 8),
                 _typeChip(theme, _TxTypeFilter.debt, 'Debt', AppTheme.ledgerDebt),
-                const SizedBox(width: 8),
                 _typeChip(theme, _TxTypeFilter.payment, 'Payment', AppTheme.ledgerPayment),
-                const SizedBox(width: 8),
                 _typeChip(theme, _TxTypeFilter.cancelled, 'Cancelled', AppTheme.ledgerCancel),
-                if (_typeFilters.isNotEmpty || _selectedClientId != null) ...[
-                  const SizedBox(width: 8),
+                ...tagsAsync.valueOrNull?.map((tag) {
+                      final selected = _tagFilters.contains(tag.id);
+                      return FilterChip(
+                        label: Text(tag.name),
+                        selected: selected,
+                        onSelected: (_) => setState(() {
+                          if (selected) {
+                            _tagFilters.remove(tag.id);
+                          } else {
+                            _tagFilters.add(tag.id);
+                          }
+                        }),
+                      );
+                    }) ??
+                    const <Widget>[],
+                if (_typeFilters.isNotEmpty || _selectedClientId != null || _tagFilters.isNotEmpty)
                   ActionChip(
                     label: const Text('Clear'),
                     avatar: const Icon(Icons.filter_alt_off_outlined, size: 16),
@@ -182,10 +204,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       setState(() {
                         _typeFilters.clear();
                         _selectedClientId = null;
+                        _tagFilters.clear();
                       });
                     },
                   ),
-                ],
               ],
             ),
           ),
@@ -283,12 +305,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          HapticFeedback.mediumImpact();
-          _openEditor(context);
-        },
-        child: const Icon(Icons.add),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: FloatingActionButton(
+          onPressed: () {
+            HapticFeedback.mediumImpact();
+            _openEditor(context);
+          },
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }
@@ -368,7 +393,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     );
     if (confirmed == true) {
       HapticFeedback.heavyImpact();
-      await ref.read(ledgerRepositoryProvider).cancelTransaction(row.transaction.id);
+      try {
+        await ref.read(ledgerRepositoryProvider).cancelTransaction(row.transaction.id);
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e is StateError ? e.message : e.toString())),
+          );
+        }
+      }
     }
     return false; // Don't dismiss the Dismissible — list updates via stream
   }
@@ -438,6 +471,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     if (!context.mounted) return;
     final repo = ref.read(ledgerRepositoryProvider);
     final foreign = await repo.foreignCurrencyEditorContext();
+    final wallets = await ref.read(walletAccountsProvider.future);
     final initialFrom = editing != null
         ? FromCurrencySnapshot.fromJsonString(editing.fromCurrencyJson)
         : null;
@@ -445,6 +479,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppTheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radius)),
@@ -466,6 +501,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           foreignCurrencyCodes: foreign.codes,
           foreignRates: foreign.rates,
           initialFromCurrency: initialFrom,
+          walletAccounts: wallets,
+          initialAccountId: editing?.accountId,
           templates: editing == null
               ? (ref.read(transactionTemplatesProvider).valueOrNull ?? [])
               : [],
@@ -483,7 +520,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           onDeleteTemplate: editing == null
               ? (id) => ref.read(ledgerRepositoryProvider).deleteTemplate(id)
               : null,
-          onSubmit: (amountMinor, type, note, tagIds, effectiveAt, dueAt, [fromCurrency]) async {
+          onSubmit: (amountMinor, type, note, tagIds, effectiveAt, dueAt, [fromCurrency, accountId]) async {
             if (editing == null) {
               await ref.read(ledgerRepositoryProvider).insertTransaction(
                 clientId: targetClientId!,
@@ -494,6 +531,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 effectiveAt: effectiveAt,
                 dueAt: dueAt,
                 fromCurrency: fromCurrency,
+                accountId: accountId,
               );
             } else {
               await ref.read(ledgerRepositoryProvider).updateTransaction(
@@ -506,6 +544,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 dueAt: dueAt,
                 fromCurrency: fromCurrency,
                 clearFromCurrency: fromCurrency == null,
+                setAccountId: true,
+                accountId: accountId,
               );
             }
             if (ctx.mounted) Navigator.pop(ctx);

@@ -120,6 +120,14 @@ void main() {
     final rows = parse('@Ahmed -2000 paid cash');
     expect(rows.single.target, BulkImportTarget.clientPayment);
     expect(rows.single.amountMinor, 2000);
+    expect(rows.single.accountId, isEmpty);
+  });
+
+  test('client line with wallet flag', () {
+    final rows = parse('@Ahmed -2000 paid w:Bank');
+    expect(rows.single.target, BulkImportTarget.clientPayment);
+    expect(rows.single.accountId, 'bank');
+    expect(rows.single.title, 'paid');
   });
 
   test('client unsigned debt', () {

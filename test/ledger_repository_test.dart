@@ -82,4 +82,92 @@ void main() {
     final client = await db.select(db.clients).getSingle();
     expect(client.balanceMinor, 400);
   });
+
+  test('client payment increases wallet; debt decreases wallet', () async {
+    final cid = await repo.createClient(fullName: 'Cara');
+    await repo.adjustAccountBalance(kDefaultPocketAccountId, 10000);
+
+    await repo.insertTransaction(
+      clientId: cid,
+      amountMinor: 2500,
+      type: LedgerTxType.payment,
+      accountId: kDefaultPocketAccountId,
+    );
+    var pocket = await (db.select(db.walletAccounts)
+          ..where((a) => a.id.equals(kDefaultPocketAccountId)))
+        .getSingle();
+    expect(pocket.balanceMinor, 12500);
+
+    await repo.insertTransaction(
+      clientId: cid,
+      amountMinor: 1000,
+      type: LedgerTxType.debt,
+      accountId: kDefaultPocketAccountId,
+    );
+    pocket = await (db.select(db.walletAccounts)
+          ..where((a) => a.id.equals(kDefaultPocketAccountId)))
+        .getSingle();
+    expect(pocket.balanceMinor, 11500);
+
+    final ledger = await db.select(db.walletLedgerEntries).get();
+    expect(ledger.where((e) => e.source == kClientTxWalletSource), hasLength(2));
+  });
+
+  test('client tx without wallet does not move cash', () async {
+    final cid = await repo.createClient(fullName: 'Dan');
+    await repo.adjustAccountBalance(kDefaultPocketAccountId, 5000);
+    await repo.insertTransaction(
+      clientId: cid,
+      amountMinor: 800,
+      type: LedgerTxType.payment,
+    );
+    final pocket = await (db.select(db.walletAccounts)
+          ..where((a) => a.id.equals(kDefaultPocketAccountId)))
+        .getSingle();
+    expect(pocket.balanceMinor, 5000);
+  });
+
+  test('edit and cancel reverse then re-apply client wallet delta', () async {
+    final cid = await repo.createClient(fullName: 'Eve');
+    await repo.adjustAccountBalance(kDefaultPocketAccountId, 4000);
+    await repo.insertTransaction(
+      clientId: cid,
+      amountMinor: 500,
+      type: LedgerTxType.payment,
+      accountId: kDefaultPocketAccountId,
+    );
+    final tx = await db.select(db.ledgerTransactions).getSingle();
+
+    await repo.updateTransaction(
+      id: tx.id,
+      amountMinor: 700,
+      type: LedgerTxType.debt,
+      setAccountId: true,
+      accountId: kDefaultPocketAccountId,
+    );
+    var pocket = await (db.select(db.walletAccounts)
+          ..where((a) => a.id.equals(kDefaultPocketAccountId)))
+        .getSingle();
+    // reverse +500 payment, then apply −700 debt
+    expect(pocket.balanceMinor, 3300);
+
+    await repo.cancelTransaction(tx.id);
+    pocket = await (db.select(db.walletAccounts)
+          ..where((a) => a.id.equals(kDefaultPocketAccountId)))
+        .getSingle();
+    expect(pocket.balanceMinor, 4000);
+  });
+
+  test('missing wallet on client tx throws', () async {
+    final cid = await repo.createClient(fullName: 'Fay');
+    expect(
+      () => repo.insertTransaction(
+        clientId: cid,
+        amountMinor: 100,
+        type: LedgerTxType.payment,
+        accountId: 'wallet-missing',
+      ),
+      throwsStateError,
+    );
+  });
 }

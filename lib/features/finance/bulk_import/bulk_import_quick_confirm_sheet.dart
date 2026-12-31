@@ -24,6 +24,7 @@ Future<bool> showBulkImportQuickConfirmSheet({
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) => _BulkImportQuickConfirmSheet(
       initialLineText: initialLineText,
@@ -111,6 +112,12 @@ class _BulkImportQuickConfirmSheetState extends ConsumerState<_BulkImportQuickCo
           const SnackBar(content: Text('Entry saved')),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e is StateError ? e.message : e.toString())),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -124,7 +131,12 @@ class _BulkImportQuickConfirmSheetState extends ConsumerState<_BulkImportQuickCo
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + bottom),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        16 + bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,6 +215,7 @@ Future<int> commitBulkImportDraftLines({
         note: row.title,
         createdBy: 'bulk_import',
         effectiveAt: DateTime(row.dayLocal.year, row.dayLocal.month, row.dayLocal.day).toUtc(),
+        accountId: row.accountId.isEmpty ? null : row.accountId,
       );
     }
     saved += 1;

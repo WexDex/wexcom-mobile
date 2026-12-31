@@ -22,6 +22,7 @@ class HomeScreen extends ConsumerWidget {
     final settings = ref.watch(appSettingsProvider).valueOrNull;
     final accounts = ref.watch(walletAccountsProvider).valueOrNull ?? const [];
     final walletLedger = ref.watch(allWalletLedgerProvider).valueOrNull ?? const [];
+    final cashOnHand = ref.watch(cashOnHandProvider).valueOrNull;
     final netWorth = ref.watch(netWorthProvider).valueOrNull;
     final txRows = ref.watch(allTransactionsProvider(null)).valueOrNull ?? const [];
     final expenses =
@@ -71,6 +72,7 @@ class HomeScreen extends ConsumerWidget {
               ref.invalidate(walletAccountsProvider);
               ref.invalidate(allWalletLedgerProvider);
               ref.invalidate(netWorthProvider);
+              ref.invalidate(cashOnHandProvider);
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -100,6 +102,7 @@ class HomeScreen extends ConsumerWidget {
                 WalletHubCard(
                   accounts: accounts,
                   ledger: walletLedger,
+                  cashOnHand: cashOnHand,
                   netWorth: netWorth,
                   code: code,
                 ),

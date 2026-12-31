@@ -69,6 +69,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen>
     });
   }
 
+  void _setAllTime() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tracking = ref.read(appSettingsProvider).valueOrNull?.financeTrackingStartAt;
+    setState(() {
+      _rangeEnd = today;
+      if (tracking != null) {
+        final local = tracking.toLocal();
+        _rangeStart = DateTime(local.year, local.month, local.day);
+      } else {
+        _rangeStart = DateTime(2000);
+      }
+    });
+  }
+
   void _shiftRange(int deltaDays) {
     setState(() {
       _rangeStart = _rangeStart.add(Duration(days: deltaDays));
@@ -106,6 +121,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen>
     final expenseAsync = ref.watch(personalFinanceEntriesProvider(PersonalFinanceKind.expense));
     final gainAsync = ref.watch(personalFinanceEntriesProvider(PersonalFinanceKind.gain));
     final clientsAsync = ref.watch(activeClientsProvider);
+    ref.watch(appSettingsProvider);
     final code = currencyAsync.valueOrNull ?? 'DZD';
 
     final expList = expenseAsync.valueOrNull ?? const [];
@@ -157,6 +173,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen>
                       _RangeChip(label: '14d', onTap: () => _setQuickDays(14)),
                       _RangeChip(label: '30d', onTap: () => _setQuickDays(30)),
                       _RangeChip(label: 'This month', onTap: _setThisMonth),
+                      _RangeChip(label: 'All', onTap: _setAllTime),
                       ActionChip(
                         avatar: const Icon(Icons.date_range_outlined, size: 16),
                         label: const Text('Custom'),
@@ -639,7 +656,7 @@ class _ExpensesGainsTab extends StatelessWidget {
     final gainTotal = gains.fold<int>(0, (a, e) => a + e.amountMinor);
     final netRange = rangeSumGain - rangeSumExpense;
     final insightText = netRange >= 0
-        ? 'Net +${MoneyFormat.formatMinor(netRange, code)} in this period.'
+        ? 'Period flow +${MoneyFormat.formatMinor(netRange, code)} in this period.'
         : 'You spent ${MoneyFormat.formatMinor(-netRange, code)} more than you earned.';
 
     return ListView(

@@ -19,6 +19,7 @@ typedef TransactionSubmit =
       DateTime effectiveAt,
       DateTime? dueAt, [
       FromCurrencySnapshot? fromCurrency,
+      String? accountId,
     ]);
 
 class TransactionEditorSheet extends StatefulWidget {
@@ -41,6 +42,8 @@ class TransactionEditorSheet extends StatefulWidget {
     this.foreignCurrencyCodes = const [],
     this.foreignRates = const {},
     this.initialFromCurrency,
+    this.walletAccounts = const [],
+    this.initialAccountId,
   });
 
   final String title;
@@ -60,6 +63,8 @@ class TransactionEditorSheet extends StatefulWidget {
   final List<String> foreignCurrencyCodes;
   final Map<String, num> foreignRates;
   final FromCurrencySnapshot? initialFromCurrency;
+  final List<WalletAccount> walletAccounts;
+  final String? initialAccountId;
 
   @override
   State<TransactionEditorSheet> createState() => _TransactionEditorSheetState();
@@ -78,6 +83,7 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
   late DateTime _effectiveAt =
       (widget.initialEffectiveAt ?? DateTime.now()).toLocal();
   DateTime? _dueAt;
+  String? _accountId;
 
   DateTime _selectedDateWithCurrentTime(DateTime dateOnlyLocal) {
     final now = DateTime.now();
@@ -104,6 +110,7 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
     if (widget.initialType != null) _type = widget.initialType!;
     if (widget.initialDueAt != null) _dueAt = widget.initialDueAt!.toLocal();
     _fromCurrency = widget.initialFromCurrency;
+    _accountId = widget.initialAccountId;
     if (widget.initialAmountMinor != null) {
       _amount = TextEditingController(
         text: widget.initialAmountMinor!.toString(),
@@ -137,7 +144,12 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         decoration: BoxDecoration(
           color: typeTint.withValues(alpha: 0.08),
           border: Border(
@@ -207,18 +219,12 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
               ),
               const SizedBox(height: 12),
               if (widget.templates.isNotEmpty) ...[
-                SizedBox(
-                  height: 36,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: widget.templates.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, i) {
-                      final t = widget.templates[i];
-                      final tType = LedgerTxType.fromInt(t.txType);
-                      final label =
-                          '${tType == LedgerTxType.debt ? '↑' : '↓'} ${t.label} · ${MoneyFormat.formatMinor(t.amountMinor, widget.currencyCode)}';
-                      return GestureDetector(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final t in widget.templates)
+                      GestureDetector(
                         onLongPress: widget.onDeleteTemplate == null
                             ? null
                             : () async {
@@ -244,17 +250,19 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
                                 }
                               },
                         child: ActionChip(
-                          label: Text(label, style: const TextStyle(fontSize: 12)),
+                          label: Text(
+                            '${LedgerTxType.fromInt(t.txType) == LedgerTxType.debt ? '↑' : '↓'} ${t.label} · ${MoneyFormat.formatMinor(t.amountMinor, widget.currencyCode)}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
                           onPressed: () => setState(() {
                             _amount.text = t.amountMinor.toString();
-                            _type = tType;
+                            _type = LedgerTxType.fromInt(t.txType);
                             if (t.note != null) _note.text = t.note!;
                             _fromCurrency = null;
                           }),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 8),
               ],
@@ -366,6 +374,41 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
                   ),
                 ),
               ],
+              if (widget.walletAccounts.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Wallet (optional)',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: AppTheme.mutedFg,
+                      ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _type == LedgerTxType.payment
+                      ? 'Payment adds cash to the selected wallet.'
+                      : 'Debt takes cash out of the selected wallet.',
+                  style: TextStyle(color: AppTheme.mutedFg, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('No wallet'),
+                      selected: _accountId == null,
+                      onSelected: (_) => setState(() => _accountId = null),
+                    ),
+                    ...widget.walletAccounts.map((a) {
+                      return ChoiceChip(
+                        label: Text('${a.emoji} ${a.name}'),
+                        selected: _accountId == a.id,
+                        onSelected: (_) => setState(() => _accountId = a.id),
+                      );
+                    }),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
                 controller: _note,
@@ -472,6 +515,7 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
                         if (!_formKey.currentState!.validate()) return;
                         final minor = MoneyFormat.parseMinorUnits(_amount.text)!;
                         setState(() => _busy = true);
+                        final messenger = ScaffoldMessenger.of(context);
                         try {
                           await widget.onSubmit(
                             minor,
@@ -483,7 +527,18 @@ class _TransactionEditorSheetState extends State<TransactionEditorSheet> {
                             _effectiveAt.toUtc(),
                             _type == LedgerTxType.debt ? _dueAt?.toUtc() : null,
                             _fromCurrency,
+                            _accountId,
                           );
+                        } catch (e) {
+                          if (mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  e is StateError ? e.message : e.toString(),
+                                ),
+                              ),
+                            );
+                          }
                         } finally {
                           if (mounted) setState(() => _busy = false);
                         }

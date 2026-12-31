@@ -43,15 +43,18 @@ class _TagEditorScreenState extends ConsumerState<TagEditorScreen> {
         title: Text(_scope == 'currencies' ? 'Currencies' : 'Tag editor'),
         automaticallyImplyLeading: false,
       ),
-      floatingActionButton: _scope == 'currencies'
-          ? FloatingActionButton(
-              onPressed: () => _addCurrencyDialog(context, defaultCode),
-              child: const Icon(Icons.add),
-            )
-          : FloatingActionButton(
-              onPressed: () => _openTagDialog(context),
-              child: const Icon(Icons.add),
-            ),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: _scope == 'currencies'
+            ? FloatingActionButton(
+                onPressed: () => _addCurrencyDialog(context, defaultCode),
+                child: const Icon(Icons.add),
+              )
+            : FloatingActionButton(
+                onPressed: () => _openTagDialog(context),
+                child: const Icon(Icons.add),
+              ),
+      ),
       body: Column(
         children: [
           Padding(

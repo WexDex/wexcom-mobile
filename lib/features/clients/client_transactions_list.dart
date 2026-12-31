@@ -147,10 +147,11 @@ class _ClientTransactionsListState extends ConsumerState<ClientTransactionsList>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, widget.compactControls ? 4 : 8),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               FilterChip(
                 label: const Text('All'),
@@ -160,7 +161,6 @@ class _ClientTransactionsListState extends ConsumerState<ClientTransactionsList>
                 selected: _kind == _TxKindFilter.all,
                 onSelected: (_) => setState(() => _kind = _TxKindFilter.all),
               ),
-              const SizedBox(width: 8),
               FilterChip(
                 label: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -180,7 +180,6 @@ class _ClientTransactionsListState extends ConsumerState<ClientTransactionsList>
                 selected: _kind == _TxKindFilter.debt,
                 onSelected: (_) => setState(() => _kind = _TxKindFilter.debt),
               ),
-              const SizedBox(width: 8),
               FilterChip(
                 label: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -201,7 +200,6 @@ class _ClientTransactionsListState extends ConsumerState<ClientTransactionsList>
                 onSelected: (_) =>
                     setState(() => _kind = _TxKindFilter.payment),
               ),
-              const SizedBox(width: 8),
               FilterChip(
                 label: Row(
                   mainAxisSize: MainAxisSize.min,

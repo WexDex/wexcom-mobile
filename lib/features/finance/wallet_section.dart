@@ -17,13 +17,15 @@ class WalletNetWorthCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final cashAsync = ref.watch(cashOnHandProvider);
     final netWorthAsync = ref.watch(netWorthProvider);
     final accounts = ref.watch(walletAccountsProvider).valueOrNull ?? [];
     final code = ref.watch(defaultCurrencyProvider).valueOrNull ?? 'DZD';
     final text = Theme.of(context).textTheme;
+    final cash = cashAsync.valueOrNull;
     final netWorth = netWorthAsync.valueOrNull;
 
-    if (accounts.isEmpty || netWorth == null) return const SizedBox.shrink();
+    if (accounts.isEmpty || cash == null) return const SizedBox.shrink();
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -37,14 +39,19 @@ class WalletNetWorthCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Net worth', style: text.labelMedium?.copyWith(color: AppTheme.mutedFg)),
+                  Text('Cash on hand', style: text.labelMedium?.copyWith(color: AppTheme.mutedFg)),
                   Text(
-                    MoneyFormat.formatMinor(netWorth, code),
+                    MoneyFormat.formatMinor(cash, code),
                     style: text.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: netWorth >= 0 ? AppTheme.balanceReceivable : AppTheme.ledgerDebt,
+                      color: cash >= 0 ? AppTheme.balanceReceivable : AppTheme.ledgerDebt,
                     ),
                   ),
+                  if (netWorth != null)
+                    Text(
+                      'Net worth ${MoneyFormat.formatMinor(netWorth, code)}',
+                      style: text.labelSmall?.copyWith(color: AppTheme.mutedFg),
+                    ),
                 ],
               ),
             ),
@@ -116,6 +123,7 @@ Future<void> openWalletManager(BuildContext context, WidgetRef ref, String code)
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: AppTheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
@@ -145,9 +153,11 @@ class _WalletManagerSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accountsAsync = ref.watch(walletAccountsProvider);
+    final cashAsync = ref.watch(cashOnHandProvider);
     final netWorthAsync = ref.watch(netWorthProvider);
     final text = Theme.of(context).textTheme;
     final accounts = accountsAsync.valueOrNull ?? [];
+    final cash = cashAsync.valueOrNull;
     final netWorth = netWorthAsync.valueOrNull;
 
     return ListView(
@@ -161,18 +171,23 @@ class _WalletManagerSheet extends ConsumerWidget {
               child: Text('My Wallet',
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             ),
-            if (netWorth != null)
+            if (cash != null)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('Net Worth', style: text.labelSmall?.copyWith(color: AppTheme.mutedFg)),
+                  Text('Cash on hand', style: text.labelSmall?.copyWith(color: AppTheme.mutedFg)),
                   Text(
-                    MoneyFormat.formatMinor(netWorth, code),
+                    MoneyFormat.formatMinor(cash, code),
                     style: text.titleMedium?.copyWith(
-                      color: netWorth >= 0 ? AppTheme.balanceReceivable : AppTheme.ledgerDebt,
+                      color: cash >= 0 ? AppTheme.balanceReceivable : AppTheme.ledgerDebt,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+                  if (netWorth != null)
+                    Text(
+                      'Net worth ${MoneyFormat.formatMinor(netWorth, code)}',
+                      style: text.labelSmall?.copyWith(color: AppTheme.mutedFg),
+                    ),
                 ],
               ),
           ],
@@ -192,7 +207,7 @@ class _WalletManagerSheet extends ConsumerWidget {
           ],
         ),
         ...accounts.map((a) => _AccountTile(account: a, code: code)),
-        const Divider(height: 28),
+        const SizedBox(height: 16),
         const WalletSavingsGoalsSection(),
       ],
     );

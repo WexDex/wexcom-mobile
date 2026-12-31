@@ -43,12 +43,12 @@ class ExportService {
               )
               .toList();
     final lines = <String>[
-      'id,client_id,client_name,type,status,amount_minor,note,created_at',
+      'id,client_id,client_name,type,status,amount_minor,note,created_at,account_id',
     ];
     for (final row in filtered) {
       final tx = row.transaction;
       lines.add(
-        '${_csv(tx.id)},${_csv(tx.clientId)},${_csv(row.clientName)},${_csv(LedgerTxType.fromInt(tx.txType).name)},${_csv(LedgerTxStatus.fromInt(tx.txStatus).name)},${tx.amountMinor},${_csv(tx.note ?? '')},${_csv(tx.createdAt.toIso8601String())}',
+        '${_csv(tx.id)},${_csv(tx.clientId)},${_csv(row.clientName)},${_csv(LedgerTxType.fromInt(tx.txType).name)},${_csv(LedgerTxStatus.fromInt(tx.txStatus).name)},${tx.amountMinor},${_csv(tx.note ?? '')},${_csv(tx.createdAt.toIso8601String())},${_csv(tx.accountId ?? '')}',
       );
     }
     return lines.join('\n');

@@ -72,6 +72,8 @@ class LedgerTransactions extends Table {
   DateTimeColumn get dueAt => dateTime().nullable()();
   /// Optional JSON: { code, rate, amount } — foreign clarification; amountMinor stays default total.
   TextColumn get fromCurrencyJson => text().nullable()();
+  /// Optional wallet this client tx moved cash in/out of. Null = ledger only.
+  TextColumn get accountId => text().nullable().references(WalletAccounts, #id)();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -359,6 +361,9 @@ class AppSettings extends Table {
   // Bulk import shortcuts (v16)
   IntColumn get bulkImportRecentCount => integer().withDefault(const Constant(5))();
 
+  // Cloud login presets (v17) — JSON array of {url, username}, max 3
+  TextColumn get syncLoginPresetsJson => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -391,7 +396,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -561,6 +566,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 16) {
             await m.createTable(bulkImportFavorites);
             await m.addColumn(appSettings, appSettings.bulkImportRecentCount);
+          }
+          if (from < 17) {
+            await m.addColumn(ledgerTransactions, ledgerTransactions.accountId);
+            await m.addColumn(appSettings, appSettings.syncLoginPresetsJson);
           }
         },
       );

@@ -2,6 +2,23 @@
 
 Newest entries at the top. See [AGENTS.md](AGENTS.md) for how this file is maintained.
 
+## [Unreleased] — 2026-12-31 — Major
+
+**Summary:** Client transactions can move wallets; cash on hand is the wallet sum; filters, wallet history, Text import, login presets, and phone layout are production-ready.
+
+**Plan:** Finance UX production readiness
+
+**In scope:**
+- Optional wallet on client debt/payment (payment +, debt −); DB v17 `account_id`; bulk `@` lines honor `w:`
+- Cash on hand headline; Period flow label (gains − expenses); net worth remains wallets + clients
+- PF editor Quick/Full/Text; Quick shows wallet chips; Text embeds the importer
+- All-time period; Wrap filter chips; multi-select PF categories and transaction tags
+- Wallet history period totals, opening/closing, source filters
+- Up to 3 removable cloud login presets (URL + username)
+- Safe-area sheet padding; fewer dividers; JSON/CSV export include transaction wallet id
+
+**Not in scope:** Cloud protocol rewrite; JSON backup version bump; PF/import favorites unification; new dependencies
+
 ## [Unreleased] — 2026-12-06 — Minor
 
 **Summary:** Import from text — flag autocomplete, relative `d:` dates, quick recent/favorite shortcuts with confirm sheet.

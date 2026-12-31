@@ -60,7 +60,7 @@ class _WalletTabBodyState extends ConsumerState<WalletTabBody> {
           children: [
             const WalletNetWorthCard(),
             const WalletSavingsGoalsSection(),
-            const Divider(height: 24),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Text('Accounts', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
@@ -171,7 +171,7 @@ class _AccountSection extends ConsumerWidget {
               child: const Text('See all history'),
             ),
             if (ledger.isNotEmpty) ...[
-              const Divider(height: 20),
+              const SizedBox(height: 12),
               Text('Recent', style: text.labelMedium?.copyWith(color: AppTheme.mutedFg)),
               ...ledger.take(3).map((e) => WalletEntryTile(entry: e, account: account, dense: true)),
             ],

@@ -21,11 +21,13 @@ Future<void> openQuickClientTransaction(
   final code = await ref.read(defaultCurrencyProvider.future);
   final txTags = await ref.read(transactionScopeTagsProvider.future);
   final foreign = await repo.foreignCurrencyEditorContext();
+  final wallets = await ref.read(walletAccountsProvider.future);
   if (!context.mounted) return;
 
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: AppTheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radius)),
@@ -39,7 +41,8 @@ Future<void> openQuickClientTransaction(
         availableTags: txTags,
         foreignCurrencyCodes: foreign.codes,
         foreignRates: foreign.rates,
-        onSubmit: (amount, type, note, tagIds, effectiveAt, dueAt, [fromCurrency]) async {
+        walletAccounts: wallets,
+        onSubmit: (amount, type, note, tagIds, effectiveAt, dueAt, [fromCurrency, accountId]) async {
           await repo.insertTransaction(
             clientId: target.id,
             amountMinor: amount,
@@ -49,6 +52,7 @@ Future<void> openQuickClientTransaction(
             effectiveAt: effectiveAt,
             dueAt: dueAt,
             fromCurrency: fromCurrency,
+            accountId: accountId,
           );
           if (ctx.mounted) Navigator.pop(ctx);
         },

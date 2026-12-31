@@ -112,6 +112,7 @@ class CategoryBreakdown extends StatelessWidget {
     required this.totals,
     required this.currencyCode,
     this.selectedId,
+    this.selectedIds = const {},
     this.onTap,
     this.maxChips = 6,
   });
@@ -119,6 +120,7 @@ class CategoryBreakdown extends StatelessWidget {
   final List<CategoryTotal> totals;
   final String currencyCode;
   final String? selectedId;
+  final Set<String?> selectedIds;
   final ValueChanged<CategoryTotal>? onTap;
   final int maxChips;
 
@@ -157,7 +159,8 @@ class CategoryBreakdown extends StatelessWidget {
                 total: t,
                 pct: sum == 0 ? 0 : (t.amountMinor * 100 / sum).round(),
                 currencyCode: currencyCode,
-                selected: selectedId != null && selectedId == t.id,
+                selected: selectedIds.contains(t.id) ||
+                    (selectedId != null && selectedId == t.id),
                 onTap: onTap == null ? null : () => onTap!(t),
                 text: text,
               ),

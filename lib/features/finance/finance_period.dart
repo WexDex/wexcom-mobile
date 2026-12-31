@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-enum FinancePeriod { last7Days, thisWeek, lastWeek, thisMonth, lastMonth, custom }
+enum FinancePeriod { last7Days, thisWeek, lastWeek, thisMonth, lastMonth, allTime, custom }
 
 /// Inclusive (start, end) date-range for [FinancePeriod].
 ({DateTime start, DateTime end}) financePeriodRange(
@@ -36,6 +36,10 @@ enum FinancePeriod { last7Days, thisWeek, lastWeek, thisMonth, lastMonth, custom
             DateTime(now.year, now.month, 1).subtract(const Duration(seconds: 1));
         return (start: lastMonth, end: lastMonthEnd);
       }(),
+    FinancePeriod.allTime => (
+        start: DateTime(2000),
+        end: today.add(const Duration(hours: 23, minutes: 59, seconds: 59)),
+      ),
     FinancePeriod.custom => () {
         final s = customStart ?? DateTime(now.year, now.month, 1);
         final e = customEnd ??
@@ -68,6 +72,7 @@ String financePeriodLabel(
     FinancePeriod.lastWeek => 'Last week',
     FinancePeriod.thisMonth => 'This month',
     FinancePeriod.lastMonth => 'Last month',
+    FinancePeriod.allTime => 'All',
     FinancePeriod.custom => customStart != null && customEnd != null
         ? '${DateFormat.MMMd().format(customStart)}–${DateFormat.MMMd().format(customEnd)}'
         : 'Custom',

@@ -84,7 +84,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final user = _syncUsernameController.text.trim();
     final pass = _syncPasswordController.text.trim();
     if (url.isNotEmpty || user.isNotEmpty || pass.isNotEmpty) {
-      ref.read(ledgerRepositoryProvider).saveSyncSettings(
+      final repo = ref.read(ledgerRepositoryProvider);
+      repo.saveSyncSettings(
             enabled: _syncEnabled,
             serverUrl: url,
             username: user,
@@ -92,6 +93,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             intervalHours: _syncIntervalHours,
             periodicEnabled: _syncPeriodicEnabled,
           );
+      if (url.isNotEmpty && user.isNotEmpty) {
+        repo.rememberSyncLoginPreset(serverUrl: url, username: user);
+      }
     }
     _syncUrlController.dispose();
     _syncUsernameController.dispose();
@@ -143,6 +147,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   password: _syncPasswordController.text,
                   intervalHours: _syncIntervalHours,
                   periodicEnabled: _syncPeriodicEnabled,
+                );
+                await repo.rememberSyncLoginPreset(
+                  serverUrl: _syncUrlController.text,
+                  username: _syncUsernameController.text,
                 );
                 ref.invalidate(defaultCurrencyProvider);
                 ref.invalidate(overdueAlertDaysProvider);
@@ -244,9 +252,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/settings/audit-log'),
             ),
-            const Divider(height: 24),
+            const SizedBox(height: 16),
             _buildChartCurveSection(),
-            const Divider(height: 24),
+            const SizedBox(height: 16),
             _buildNotificationsSection(),
           ],
         ),
@@ -301,7 +309,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           trailing: busy ? spinner : chevron,
           onTap: busy ? null : _openImportDialog,
         ),
-        const Divider(height: 20),
+        const SizedBox(height: 12),
         // ── SQLite ───────────────────────────────────────────────────────
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -668,6 +676,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 10),
+                _SyncLoginPresetRow(
+                  onApply: (preset) {
+                    setState(() {
+                      _syncUrlController.text = preset.serverUrl;
+                      _syncUsernameController.text = preset.username;
+                    });
+                    _updateDotFromFields();
+                  },
+                ),
                 const SizedBox(height: 14),
                 // ── Test connection ───────────────────────────────────────
                 SizedBox(
@@ -707,7 +725,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                const Divider(height: 1),
                 const SizedBox(height: 14),
                 // ── Upload ───────────────────────────────────────────────
                 SizedBox(
@@ -815,6 +832,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _cloudDotState = _CloudDotState.connected;
           _cloudStatus = status;
         });
+        await ref.read(ledgerRepositoryProvider).rememberSyncLoginPreset(
+              serverUrl: _syncUrlController.text,
+              username: _syncUsernameController.text,
+            );
       }
     } finally {
       if (mounted) setState(() => _cloudTestBusy = false);
@@ -1660,6 +1681,41 @@ class _SavedExportsScreenState extends State<SavedExportsScreen> {
                     );
                   },
                 ),
+    );
+  }
+}
+
+class _SyncLoginPresetRow extends ConsumerWidget {
+  const _SyncLoginPresetRow({required this.onApply});
+
+  final ValueChanged<SyncLoginPreset> onApply;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final presets = ref.watch(syncLoginPresetsProvider).valueOrNull ?? const [];
+    if (presets.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Recent logins',
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppTheme.mutedFg),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final preset in presets)
+              InputChip(
+                label: Text('${preset.username} · ${preset.serverUrl}'),
+                onPressed: () => onApply(preset),
+                onDeleted: () =>
+                    ref.read(ledgerRepositoryProvider).removeSyncLoginPreset(preset),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

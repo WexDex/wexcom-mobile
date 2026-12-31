@@ -52,6 +52,10 @@ final syncSettingsProvider = StreamProvider<SyncSettingsData>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchSyncSettings();
 });
 
+final syncLoginPresetsProvider = StreamProvider<List<SyncLoginPreset>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchSyncLoginPresets();
+});
+
 final syncServiceProvider = Provider<SyncService?>((ref) {
   final settings = ref.watch(syncSettingsProvider).valueOrNull;
   if (settings == null) return null;
@@ -115,6 +119,10 @@ final clientScopeTagsProvider = StreamProvider.autoDispose<List<Tag>>((ref) {
 
 final transactionScopeTagsProvider = StreamProvider.autoDispose<List<Tag>>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchTags('transaction');
+});
+
+final transactionTagIdsProvider = StreamProvider.autoDispose<Map<String, Set<String>>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchTransactionTagIds();
 });
 
 final quickAddSuggestionsProvider = StreamProvider.autoDispose<List<QuickAddSuggestion>>((ref) {
@@ -226,6 +234,9 @@ final walletTotalProvider = FutureProvider.autoDispose<int>((ref) async {
   }
   return total;
 });
+
+/// Cash on hand = wallet total. Alias of [walletTotalProvider].
+final cashOnHandProvider = walletTotalProvider;
 
 /// Net worth = sum(wallet at current FX) + receivables − payables
 final netWorthProvider = FutureProvider.autoDispose<int>((ref) async {

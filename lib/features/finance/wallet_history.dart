@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/db/app_database.dart';
+import '../../data/ledger_repository.dart';
 import '../../models/from_currency_snapshot.dart';
 import '../../providers/providers.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/money.dart';
 import 'finance_period.dart';
 import 'wallet_balance_actions.dart';
 
@@ -136,6 +138,7 @@ class _WalletHistoryViewState extends ConsumerState<WalletHistoryView> {
   FinancePeriod _period = FinancePeriod.thisMonth;
   DateTime? _customStart;
   DateTime? _customEnd;
+  final Set<String> _sourceFilters = {};
 
   @override
   void initState() {
@@ -172,7 +175,83 @@ class _WalletHistoryViewState extends ConsumerState<WalletHistoryView> {
     final byId = {for (final a in accounts) a.id: a};
     final selected = _accountId == null ? null : byId[_accountId];
     final ledgerAsync = ref.watch(allWalletLedgerProvider);
-    final range = financePeriodRange(_period, customStart: _customStart, customEnd: _customEnd);
+    final trackingStart = ref.watch(appSettingsProvider).valueOrNull?.financeTrackingStartAt;
+    final defaultCode = ref.watch(defaultCurrencyProvider).valueOrNull ?? 'DZD';
+    final range = financePeriodRange(
+      _period,
+      customStart: _customStart,
+      customEnd: _customEnd,
+      trackingStartAt: trackingStart,
+    );
+    final allLedger = ledgerAsync.valueOrNull ?? [];
+    final accountLedger = allLedger
+        .where((e) => _accountId == null || e.accountId == _accountId)
+        .toList();
+
+    bool sourceOk(WalletLedgerEntry e) {
+      if (_sourceFilters.isEmpty) return true;
+      return _sourceFilters.contains(e.source);
+    }
+
+    final rows = accountLedger
+        .where((e) => dateInFinanceRange(e.createdAt, range.start, range.end))
+        .where(sourceOk)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    var inMinor = 0;
+    var outMinor = 0;
+    for (final e in rows) {
+      final delta = e.balanceAfterMinor - e.balanceBeforeMinor;
+      if (delta > 0) {
+        inMinor += delta;
+      } else if (delta < 0) {
+        outMinor += -delta;
+      }
+    }
+    final netMinor = inMinor - outMinor;
+    final totalsCode = selected?.currencyCode ?? defaultCode;
+
+    int openingFor(String accountId) {
+      final entries = allLedger.where((e) => e.accountId == accountId).toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      WalletLedgerEntry? lastBefore;
+      WalletLedgerEntry? firstIn;
+      for (final e in entries) {
+        final local = e.createdAt.toLocal();
+        if (local.isBefore(range.start)) {
+          lastBefore = e;
+        } else if (!local.isAfter(range.end) && firstIn == null) {
+          firstIn = e;
+        }
+      }
+      if (lastBefore != null) return lastBefore.balanceAfterMinor;
+      if (firstIn != null) return firstIn.balanceBeforeMinor;
+      return byId[accountId]?.balanceMinor ?? 0;
+    }
+
+    int closingFor(String accountId) {
+      final inPeriod = allLedger
+          .where((e) => e.accountId == accountId)
+          .where((e) => dateInFinanceRange(e.createdAt, range.start, range.end))
+          .toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      if (inPeriod.isNotEmpty) return inPeriod.last.balanceAfterMinor;
+      return openingFor(accountId);
+    }
+
+    final opening = _accountId != null
+        ? openingFor(_accountId!)
+        : accounts.fold<int>(0, (s, a) => s + openingFor(a.id));
+    final closing = _accountId != null
+        ? closingFor(_accountId!)
+        : accounts.fold<int>(0, (s, a) => s + closingFor(a.id));
+
+    const sources = [
+      ('manual', 'Manual'),
+      (kPersonalFinanceWalletSource, 'Personal'),
+      (kClientTxWalletSource, 'Client'),
+    ];
 
     final header = <Widget>[
       if (widget.showHeader)
@@ -192,58 +271,110 @@ class _WalletHistoryViewState extends ConsumerState<WalletHistoryView> {
             ],
           ),
         ),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                label: const Text('All'),
-                selected: _accountId == null,
-                onSelected: (_) => setState(() => _accountId = null),
-              ),
+            ChoiceChip(
+              label: const Text('All'),
+              selected: _accountId == null,
+              onSelected: (_) => setState(() => _accountId = null),
             ),
             for (final a in accounts)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text('${a.emoji} ${a.name}'),
-                  selected: _accountId == a.id,
-                  onSelected: (_) => setState(() => _accountId = a.id),
-                ),
+              ChoiceChip(
+                label: Text('${a.emoji} ${a.name}'),
+                selected: _accountId == a.id,
+                onSelected: (_) => setState(() => _accountId = a.id),
               ),
           ],
         ),
       ),
       const SizedBox(height: 6),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: [
             for (final p in FinancePeriod.values)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: FilterChip(
-                  label: Text(financePeriodLabel(p,
-                      customStart: _customStart, customEnd: _customEnd)),
-                  selected: _period == p,
-                  onSelected: (_) => _selectPeriod(p),
-                ),
+              FilterChip(
+                label: Text(financePeriodLabel(p,
+                    customStart: _customStart, customEnd: _customEnd)),
+                selected: _period == p,
+                onSelected: (_) => _selectPeriod(p),
               ),
           ],
         ),
       ),
-      const Divider(height: 20),
+      const SizedBox(height: 6),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            FilterChip(
+              label: const Text('All sources'),
+              selected: _sourceFilters.isEmpty,
+              onSelected: (_) => setState(() => _sourceFilters.clear()),
+            ),
+            for (final s in sources)
+              FilterChip(
+                label: Text(s.$2),
+                selected: _sourceFilters.contains(s.$1),
+                onSelected: (_) => setState(() {
+                  if (_sourceFilters.contains(s.$1)) {
+                    _sourceFilters.remove(s.$1);
+                  } else {
+                    _sourceFilters.add(s.$1);
+                  }
+                }),
+              ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.inputFill,
+            borderRadius: BorderRadius.circular(AppTheme.radius),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                financePeriodLabel(_period, customStart: _customStart, customEnd: _customEnd),
+                style: text.labelMedium?.copyWith(color: AppTheme.mutedFg),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Text('In ${MoneyFormat.formatMinor(inMinor, totalsCode)}',
+                      style: text.labelLarge?.copyWith(color: AppTheme.balanceReceivable)),
+                  Text('Out ${MoneyFormat.formatMinor(outMinor, totalsCode)}',
+                      style: text.labelLarge?.copyWith(color: AppTheme.ledgerDebt)),
+                  Text(
+                    'Net ${netMinor >= 0 ? '+' : '−'}${MoneyFormat.formatMinor(netMinor.abs(), totalsCode)}',
+                    style: text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Open ${MoneyFormat.formatMinor(opening, totalsCode)} → Close ${MoneyFormat.formatMinor(closing, totalsCode)}',
+                style: text.labelSmall?.copyWith(color: AppTheme.mutedFg),
+              ),
+            ],
+          ),
+        ),
+      ),
     ];
-
-    final rows = (ledgerAsync.valueOrNull ?? [])
-        .where((e) => _accountId == null || e.accountId == _accountId)
-        .where((e) => dateInFinanceRange(e.createdAt, range.start, range.end))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     final body = <Widget>[];
     if (ledgerAsync.isLoading && !ledgerAsync.hasValue) {
@@ -289,7 +420,7 @@ class _WalletHistoryViewState extends ConsumerState<WalletHistoryView> {
       child: ListView(
         controller: widget.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
         children: [...header, ...body],
       ),
     );

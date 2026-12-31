@@ -373,7 +373,7 @@ class ThisMonthCard extends StatelessWidget {
         children: [
           line('Expenses', '−${_fmt(expenseMinor, code)}', AppTheme.personalExpense),
           line('Gains', '+${_fmt(gainMinor, code)}', AppTheme.personalGain),
-          const Divider(height: 14),
+          const SizedBox(height: 8),
           line('Net', '${net >= 0 ? '+' : '−'}${_fmt(net.abs(), code)}',
               net >= 0 ? AppTheme.personalGain : AppTheme.personalExpense,
               bold: true),
@@ -483,7 +483,7 @@ class SpendingPulseCard extends StatelessWidget {
       child: Column(
         children: [
           row(rolling, 'prior 7 days'),
-          const Divider(height: 8),
+          const SizedBox(height: 6),
           row(lastWeek, 'week before'),
         ],
       ),
@@ -500,12 +500,14 @@ class WalletHubCard extends ConsumerWidget {
     super.key,
     required this.accounts,
     required this.ledger,
+    required this.cashOnHand,
     required this.netWorth,
     required this.code,
   });
 
   final List<WalletAccount> accounts;
   final List<WalletLedgerEntry> ledger;
+  final int? cashOnHand;
   final int? netWorth;
   final String code;
 
@@ -535,45 +537,49 @@ class WalletHubCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (netWorth != null)
+          if (cashOnHand != null)
             Row(
               children: [
-                Text('Net worth', style: text.labelMedium?.copyWith(color: AppTheme.mutedFg)),
+                Text('Cash on hand', style: text.labelMedium?.copyWith(color: AppTheme.mutedFg)),
                 const SizedBox(width: 6),
                 Tooltip(
-                  message: 'Wallet + they pay you − I pay them',
+                  message: 'Sum of wallet balances in your default currency',
                   child: Icon(Icons.info_outline, size: 14, color: AppTheme.mutedFg),
                 ),
                 const Spacer(),
                 Text(
-                  _fmt(netWorth!, code),
+                  _fmt(cashOnHand!, code),
                   style: text.titleMedium?.copyWith(
-                    color: netWorth! >= 0 ? AppTheme.balanceReceivable : AppTheme.ledgerDebt,
+                    color: cashOnHand! >= 0 ? AppTheme.balanceReceivable : AppTheme.ledgerDebt,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
               ],
+            ),
+          if (netWorth != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Net worth ${_fmt(netWorth!, code)} · wallets + clients',
+                style: text.labelSmall?.copyWith(color: AppTheme.mutedFg),
+              ),
             ),
           const SizedBox(height: 8),
           if (accounts.isEmpty)
             Text('No wallet accounts yet — add one from Finance › Wallet.',
                 style: text.bodySmall?.copyWith(color: AppTheme.mutedFg))
           else
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: accounts.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 6),
-                itemBuilder: (ctx, i) {
-                  final a = accounts[i];
-                  return ActionChip(
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final a in accounts)
+                  ActionChip(
                     avatar: Text(a.emoji),
                     label: Text('${a.name} · ${_fmt(a.balanceMinor, a.currencyCode)}'),
                     onPressed: () => openWalletHistorySheet(context, accountId: a.id),
-                  );
-                },
-              ),
+                  ),
+              ],
             ),
           const SizedBox(height: 10),
           Row(
@@ -865,7 +871,7 @@ class _BillsCalendarState extends State<_BillsCalendar> {
               }),
           ],
         ),
-        const Divider(height: 24),
+        const SizedBox(height: 12),
         Text(
           _selected == null ? 'This month' : DateFormat.yMMMEd().format(_selected!),
           style: text.labelLarge?.copyWith(color: AppTheme.mutedFg),

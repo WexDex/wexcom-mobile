@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/db/app_database.dart';
@@ -12,6 +13,10 @@ import '../../utils/category_icon.dart';
 import '../../utils/money.dart';
 import '../../widgets/currency_amount_input.dart';
 import '../../widgets/scrollable_form_sheet.dart';
+import 'bulk_import/bulk_import_compose_field.dart';
+import 'bulk_import/bulk_import_quick_confirm_sheet.dart';
+import 'bulk_import/bulk_import_syntax_panel.dart';
+import 'bulk_import/finance_bulk_line_parser.dart';
 
 class PersonalFinanceEditorResult {
   const PersonalFinanceEditorResult({
@@ -33,7 +38,9 @@ class PersonalFinanceEditorResult {
   final FromCurrencySnapshot? fromCurrency;
 }
 
-/// Opens expense/gain editor with Quick | Full toggle (Quick default for new entries).
+enum _PfEditorMode { quick, full, text }
+
+/// Opens expense/gain editor with Quick | Full | Text (Quick default for new entries).
 Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
   required BuildContext context,
   required WidgetRef ref,
@@ -55,6 +62,7 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
     text: existing != null ? '${existing.amountMinor}' : '',
   );
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
+  final textCtrl = TextEditingController();
   final initialSnap = FromCurrencySnapshot.fromJsonString(existing?.fromCurrencyJson);
   FromCurrencySnapshot? fromSnap = initialSnap;
   final amountKey = GlobalKey<CurrencyAmountInputState>();
@@ -64,7 +72,7 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
 
   String? selectedCategoryId = existing?.categoryId;
   var selectedAccountId = existing?.accountId ?? kDefaultPocketAccountId;
-  var quickMode = existing == null;
+  var editorMode = existing == null ? _PfEditorMode.quick : _PfEditorMode.full;
 
   var dayLocal = existing != null
       ? DateTime(
@@ -84,7 +92,55 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setModal) {
+        Future<void> trySaveText() async {
+          final expenses = ref.read(expenseCategoriesProvider('expense')).valueOrNull ?? [];
+          final gains = ref.read(expenseCategoriesProvider('gain')).valueOrNull ?? [];
+          final clients = ref.read(activeClientsProvider).valueOrNull ?? [];
+          final walletsNow = ref.read(walletAccountsProvider).valueOrNull ?? [];
+          final drafts = parseBulkImportText(
+            text: textCtrl.text,
+            expenseCategories: expenses,
+            gainCategories: gains,
+            clients: clients,
+            walletAccounts: walletsNow,
+          );
+          final valid = drafts.where((d) => d.canCommit).toList();
+          if (valid.isEmpty) {
+            ScaffoldMessenger.of(ctx).showSnackBar(
+              const SnackBar(content: Text('No lines to import. Add text or check comments.')),
+            );
+            return;
+          }
+          if (valid.length == 1 && drafts.length == 1) {
+            final line = textCtrl.text.trim();
+            Navigator.pop(ctx);
+            if (!context.mounted) return;
+            await showBulkImportQuickConfirmSheet(
+              context: context,
+              ref: ref,
+              initialLineText: line,
+              onCommit: (rows) async {
+                final currencyCode = await ref.read(defaultCurrencyProvider.future);
+                return commitBulkImportDraftLines(
+                  repo: ref.read(ledgerRepositoryProvider),
+                  currencyCode: currencyCode,
+                  rows: rows,
+                );
+              },
+            );
+            return;
+          }
+          final pasted = textCtrl.text;
+          Navigator.pop(ctx);
+          if (!context.mounted) return;
+          context.push('/finance/bulk-import', extra: pasted);
+        }
+
         void trySave() {
+          if (editorMode == _PfEditorMode.text && existing == null) {
+            trySaveText();
+            return;
+          }
           fromSnap = amountKey.currentState?.buildSnapshot();
           final minor = MoneyFormat.parseMinorUnits(amountCtrl.text, fractionDigits: 0);
           if (minor == null || minor <= 0) return;
@@ -103,7 +159,7 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
           }
 
           String title;
-          if (quickMode && existing == null) {
+          if (editorMode == _PfEditorMode.quick && existing == null) {
             final cat = categories.where((c) => c.id == selectedCategoryId).firstOrNull;
             title = cat?.name ??
                 (kind == PersonalFinanceKind.expense ? 'Expense' : 'Gain');
@@ -135,39 +191,32 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
                 style: Theme.of(ctx).textTheme.labelMedium?.copyWith(color: AppTheme.mutedFg),
               ),
               const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    if (showNone)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: const Text('None'),
-                          selected: selectedCategoryId == null,
-                          onSelected: (_) => setModal(() => selectedCategoryId = null),
-                        ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (showNone)
+                    ChoiceChip(
+                      label: const Text('None'),
+                      selected: selectedCategoryId == null,
+                      onSelected: (_) => setModal(() => selectedCategoryId = null),
+                    ),
+                  ...categories.map((cat) {
+                    final catColor = Color(int.parse(cat.colorHex.replaceFirst('#', '0xFF')));
+                    final isSelected = selectedCategoryId == cat.id;
+                    return ChoiceChip(
+                      avatar: Icon(
+                        categoryIconData(cat.iconCodePoint),
+                        size: 16,
+                        color: isSelected ? catColor : AppTheme.mutedFg,
                       ),
-                    ...categories.map((cat) {
-                      final catColor = Color(int.parse(cat.colorHex.replaceFirst('#', '0xFF')));
-                      final isSelected = selectedCategoryId == cat.id;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          avatar: Icon(
-                            categoryIconData(cat.iconCodePoint),
-                            size: 16,
-                            color: isSelected ? catColor : AppTheme.mutedFg,
-                          ),
-                          label: Text(cat.name),
-                          selected: isSelected,
-                          selectedColor: catColor.withValues(alpha: 0.2),
-                          onSelected: (_) => setModal(() => selectedCategoryId = cat.id),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
+                      label: Text(cat.name),
+                      selected: isSelected,
+                      selectedColor: catColor.withValues(alpha: 0.2),
+                      onSelected: (_) => setModal(() => selectedCategoryId = cat.id),
+                    );
+                  }),
+                ],
               ),
             ],
           );
@@ -184,28 +233,34 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
                 style: Theme.of(ctx).textTheme.labelMedium?.copyWith(color: AppTheme.mutedFg),
               ),
               const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: accounts.map((a) {
-                    final isSelected = selectedAccountId == a.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text('${a.emoji} ${a.name}'),
-                        selected: isSelected,
-                        onSelected: (_) => setModal(() => selectedAccountId = a.id),
-                      ),
-                    );
-                  }).toList(),
-                ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: accounts.map((a) {
+                  final isSelected = selectedAccountId == a.id;
+                  return ChoiceChip(
+                    label: Text('${a.emoji} ${a.name}'),
+                    selected: isSelected,
+                    onSelected: (_) => setModal(() => selectedAccountId = a.id),
+                  );
+                }).toList(),
               ),
             ],
           );
         }
 
-        final body = quickMode && existing == null
-            ? Column(
+        final Widget body;
+        if (existing == null && editorMode == _PfEditorMode.text) {
+          body = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BulkImportComposeField(controller: textCtrl, maxLines: 10),
+              const SizedBox(height: 12),
+              const BulkImportSyntaxPanel(showPreviews: true, dense: true),
+            ],
+          );
+        } else if (existing == null && editorMode == _PfEditorMode.quick) {
+          body = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   CurrencyAmountInput(
@@ -219,18 +274,20 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
                   ),
                   const SizedBox(height: 14),
                   categoryChips(),
+                  accountChips(),
                   const SizedBox(height: 12),
                   TextField(
                     controller: noteCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Note',
-                      hintText: 'Optional',
+                      hintText: 'Note (optional)',
                     ),
                     textCapitalization: TextCapitalization.sentences,
                   ),
                 ],
-              )
-            : Column(
+              );
+        } else {
+          body = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ListTile(
@@ -285,28 +342,32 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
                     controller: noteCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Note',
-                      hintText: 'Optional',
+                      hintText: 'Note (optional)',
                     ),
                     maxLines: 3,
                     textCapitalization: TextCapitalization.sentences,
                   ),
                 ],
               );
+        }
 
         return ScrollableFormSheet(
           title: sheetTitle,
           onClose: () => Navigator.pop(ctx),
-          primaryLabel: existing == null ? 'Add' : 'Save changes',
+          primaryLabel: existing == null
+              ? (editorMode == _PfEditorMode.text ? 'Review' : 'Add')
+              : 'Save changes',
           primaryColor: color,
           onPrimary: trySave,
           toolbar: existing == null
-              ? SegmentedButton<bool>(
+              ? SegmentedButton<_PfEditorMode>(
                   segments: const [
-                    ButtonSegment(value: true, label: Text('Quick')),
-                    ButtonSegment(value: false, label: Text('Full')),
+                    ButtonSegment(value: _PfEditorMode.quick, label: Text('Quick')),
+                    ButtonSegment(value: _PfEditorMode.full, label: Text('Full')),
+                    ButtonSegment(value: _PfEditorMode.text, label: Text('Text')),
                   ],
-                  selected: {quickMode},
-                  onSelectionChanged: (s) => setModal(() => quickMode = s.first),
+                  selected: {editorMode},
+                  onSelectionChanged: (s) => setModal(() => editorMode = s.first),
                 )
               : null,
           body: body,
@@ -315,7 +376,7 @@ Future<PersonalFinanceEditorResult?> openPersonalFinanceEditor({
     ),
   );
 
-  disposeTextControllersAfterSheet([titleCtrl, amountCtrl, noteCtrl]);
+  disposeTextControllersAfterSheet([titleCtrl, amountCtrl, noteCtrl, textCtrl]);
   return result;
 }
 
@@ -356,15 +417,22 @@ Future<void> addPersonalFinanceEntryFlow(
   final result = await openPersonalFinanceEditor(context: context, ref: ref, kind: kind);
   if (result == null) return;
   final currency = await ref.read(defaultCurrencyProvider.future);
-  await ref.read(ledgerRepositoryProvider).addPersonalFinanceEntry(
-        kind: kind,
-        title: result.title,
-        amountMinor: result.amountMinor,
-        currencyCode: currency,
-        note: result.note,
-        categoryId: result.categoryId,
-        accountId: result.accountId,
-        createdAt: personalFinanceCreatedAtUtcForSave(dayLocal: result.dayLocal),
-        fromCurrency: result.fromCurrency,
-      );
+  try {
+    await ref.read(ledgerRepositoryProvider).addPersonalFinanceEntry(
+          kind: kind,
+          title: result.title,
+          amountMinor: result.amountMinor,
+          currencyCode: currency,
+          note: result.note,
+          categoryId: result.categoryId,
+          accountId: result.accountId,
+          createdAt: personalFinanceCreatedAtUtcForSave(dayLocal: result.dayLocal),
+          fromCurrency: result.fromCurrency,
+        );
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e is StateError ? e.message : e.toString())),
+    );
+  }
 }

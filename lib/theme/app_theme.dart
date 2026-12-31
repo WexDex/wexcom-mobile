@@ -75,7 +75,7 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       scaffoldBackgroundColor: appBg,
       colorScheme: scheme,
-      dividerColor: scheme.outlineVariant.withValues(alpha: 0.5),
+      dividerColor: mutedFg.withValues(alpha: 0.18),
     );
 
     final textTheme = GoogleFonts.interTextTheme(base.textTheme).apply(
@@ -103,7 +103,7 @@ abstract final class AppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(radius)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.6)),
+          borderSide: BorderSide(color: mutedFg.withValues(alpha: 0.28)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
@@ -130,7 +130,7 @@ abstract final class AppTheme {
         secondaryLabelStyle: TextStyle(color: appFg, fontSize: 13),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-        side: BorderSide(color: scheme.outline.withValues(alpha: 0.5)),
+        side: BorderSide(color: mutedFg.withValues(alpha: 0.28)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,

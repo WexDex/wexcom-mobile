@@ -122,31 +122,38 @@ class _PersonalFinanceScreenState extends ConsumerState<PersonalFinanceScreen>
       dayLocal: result.dayLocal,
     );
 
-    if (existing == null) {
-      await repo.addPersonalFinanceEntry(
-        kind: kind,
-        title: result.title,
-        amountMinor: result.amountMinor,
-        currencyCode: currency,
-        note: result.note,
-        categoryId: result.categoryId,
-        accountId: result.accountId,
-        createdAt: createdAt,
-        fromCurrency: result.fromCurrency,
-      );
-    } else {
-      await repo.updatePersonalFinanceEntry(
-        id: existing.id,
-        title: result.title,
-        amountMinor: result.amountMinor,
-        currencyCode: currency,
-        note: result.note,
-        categoryId: result.categoryId,
-        accountId: result.accountId,
-        clearCategory: result.categoryId == null,
-        createdAt: createdAt,
-        fromCurrency: result.fromCurrency,
-        clearFromCurrency: result.fromCurrency == null,
+    try {
+      if (existing == null) {
+        await repo.addPersonalFinanceEntry(
+          kind: kind,
+          title: result.title,
+          amountMinor: result.amountMinor,
+          currencyCode: currency,
+          note: result.note,
+          categoryId: result.categoryId,
+          accountId: result.accountId,
+          createdAt: createdAt,
+          fromCurrency: result.fromCurrency,
+        );
+      } else {
+        await repo.updatePersonalFinanceEntry(
+          id: existing.id,
+          title: result.title,
+          amountMinor: result.amountMinor,
+          currencyCode: currency,
+          note: result.note,
+          categoryId: result.categoryId,
+          accountId: result.accountId,
+          clearCategory: result.categoryId == null,
+          createdAt: createdAt,
+          fromCurrency: result.fromCurrency,
+          clearFromCurrency: result.fromCurrency == null,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is StateError ? e.message : e.toString())),
       );
     }
   }
@@ -287,6 +294,7 @@ class _PersonalFinanceScreenState extends ConsumerState<PersonalFinanceScreen>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppTheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
@@ -340,41 +348,34 @@ class _PersonalFinanceScreenState extends ConsumerState<PersonalFinanceScreen>
                   Text('Category',
                     style: Theme.of(ctx).textTheme.labelMedium?.copyWith(color: AppTheme.mutedFg)),
                   const SizedBox(height: 6),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: const Text('None'),
-                            selected: selectedCategoryId == null,
-                            onSelected: (_) => setModal(() => selectedCategoryId = null),
-                          ),
-                        ),
-                        ...categories.map((cat) {
-                          final catColor = _hexColor(cat.colorHex);
-                          final isSelected = selectedCategoryId == cat.id;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              avatar: Icon(categoryIconData(cat.iconCodePoint),
-                                  size: 16, color: isSelected ? catColor : AppTheme.mutedFg),
-                              label: Text(cat.name),
-                              selected: isSelected,
-                              selectedColor: catColor.withValues(alpha: 0.2),
-                              onSelected: (_) => setModal(() => selectedCategoryId = cat.id),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('None'),
+                        selected: selectedCategoryId == null,
+                        onSelected: (_) => setModal(() => selectedCategoryId = null),
+                      ),
+                      ...categories.map((cat) {
+                        final catColor = _hexColor(cat.colorHex);
+                        final isSelected = selectedCategoryId == cat.id;
+                        return ChoiceChip(
+                          avatar: Icon(categoryIconData(cat.iconCodePoint),
+                              size: 16, color: isSelected ? catColor : AppTheme.mutedFg),
+                          label: Text(cat.name),
+                          selected: isSelected,
+                          selectedColor: catColor.withValues(alpha: 0.2),
+                          onSelected: (_) => setModal(() => selectedCategoryId = cat.id),
+                        );
+                      }),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: noteCtrl,
-                  decoration: const InputDecoration(labelText: 'Note / link', hintText: 'Optional'),
+                  decoration: const InputDecoration(labelText: 'Note / link', hintText: 'Note (optional)'),
                   maxLines: 2,
                 ),
                 const SizedBox(height: 24),
@@ -462,6 +463,7 @@ class _PersonalFinanceScreenState extends ConsumerState<PersonalFinanceScreen>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppTheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
@@ -554,39 +556,32 @@ class _PersonalFinanceScreenState extends ConsumerState<PersonalFinanceScreen>
                   Text('Category',
                       style: Theme.of(ctx).textTheme.labelMedium?.copyWith(color: AppTheme.mutedFg)),
                   const SizedBox(height: 6),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: const Text('None'),
-                            selected: selectedCategoryId == null,
-                            onSelected: (_) => setModal(() => selectedCategoryId = null),
-                          ),
-                        ),
-                        ...categories.map((cat) {
-                          final catColor = _hexColor(cat.colorHex);
-                          final isSelected = selectedCategoryId == cat.id;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text(cat.name),
-                              selected: isSelected,
-                              selectedColor: catColor.withValues(alpha: 0.2),
-                              onSelected: (_) => setModal(() => selectedCategoryId = cat.id),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('None'),
+                        selected: selectedCategoryId == null,
+                        onSelected: (_) => setModal(() => selectedCategoryId = null),
+                      ),
+                      ...categories.map((cat) {
+                        final catColor = _hexColor(cat.colorHex);
+                        final isSelected = selectedCategoryId == cat.id;
+                        return ChoiceChip(
+                          label: Text(cat.name),
+                          selected: isSelected,
+                          selectedColor: catColor.withValues(alpha: 0.2),
+                          onSelected: (_) => setModal(() => selectedCategoryId = cat.id),
+                        );
+                      }),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: noteCtrl,
-                  decoration: const InputDecoration(labelText: 'Note', hintText: 'Optional'),
+                  decoration: const InputDecoration(labelText: 'Note', hintText: 'Note (optional)'),
                   maxLines: 2,
                 ),
                 const SizedBox(height: 12),
@@ -748,7 +743,7 @@ class _FinanceTabBody extends ConsumerStatefulWidget {
 }
 
 class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
-  String? _filterCategoryId; // null = show all
+  final Set<String?> _filterCategoryIds = {}; // empty = show all
 
   Future<void> _openCustomPicker() async {
     final range = await showDateRangePicker(
@@ -810,10 +805,12 @@ class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
         final duration = range.end.difference(range.start);
         final prevEnd = range.start.subtract(const Duration(seconds: 1));
         final prevStart = prevEnd.subtract(duration);
-        final prevInRange = allEntries.where((e) {
-          final local = e.createdAt.toLocal();
-          return !local.isBefore(prevStart) && !local.isAfter(prevEnd);
-        }).toList();
+        final prevInRange = widget.period == FinancePeriod.allTime
+            ? <PersonalFinanceEntry>[]
+            : allEntries.where((e) {
+                final local = e.createdAt.toLocal();
+                return !local.isBefore(prevStart) && !local.isAfter(prevEnd);
+              }).toList();
 
         final totalRange = inRange.fold<int>(0, (a, e) => a + e.amountMinor);
         final totalPrev = prevInRange.fold<int>(0, (a, e) => a + e.amountMinor);
@@ -842,10 +839,8 @@ class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
 
         // â”€â”€ Apply category filter for history list â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         final historyEntries = inRange.where((e) {
-          if (_filterCategoryId != null && e.categoryId != _filterCategoryId) {
-            return false;
-          }
-          return true;
+          if (_filterCategoryIds.isEmpty) return true;
+          return _filterCategoryIds.contains(e.categoryId);
         }).toList();
         final grouped = _groupByDay(historyEntries);
         final sortedDays = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
@@ -932,7 +927,7 @@ class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
                   ),
                 );
               }),
-              const Divider(height: 20),
+              const SizedBox(height: 12),
             ],
 
             // â”€â”€ Period selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -988,9 +983,13 @@ class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
             CategoryBreakdown(
               totals: categoryTotals(inRange, categories, range.start, range.end),
               currencyCode: code,
-              selectedId: _filterCategoryId,
+              selectedIds: _filterCategoryIds,
               onTap: (t) => setState(() {
-                _filterCategoryId = _filterCategoryId == t.id ? null : t.id;
+                if (_filterCategoryIds.contains(t.id)) {
+                  _filterCategoryIds.remove(t.id);
+                } else {
+                  _filterCategoryIds.add(t.id);
+                }
               }),
             ),
             const SizedBox(height: 10),
@@ -1050,10 +1049,14 @@ class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
                 spendByCat: spendByCat,
                 totalRange: totalRange,
                 code: code,
-                filterCategoryId: _filterCategoryId,
+                filterCategoryIds: _filterCategoryIds,
                 onCategoryTap: (catId) {
                   setState(() {
-                    _filterCategoryId = (_filterCategoryId == catId) ? null : catId;
+                    if (_filterCategoryIds.contains(catId)) {
+                      _filterCategoryIds.remove(catId);
+                    } else {
+                      _filterCategoryIds.add(catId);
+                    }
                   });
                 },
                 onCategoryDetailTap: (cat) => _showCategoryDetail(context, cat, range),
@@ -1077,6 +1080,43 @@ class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
               '${financePeriodLabel(widget.period, customStart: widget.customStart, customEnd: widget.customEnd)} · newest first · tap to edit',
               style: TextStyle(color: AppTheme.mutedFg, fontSize: 12),
             ),
+            if (categories.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  FilterChip(
+                    label: const Text('All categories'),
+                    selected: _filterCategoryIds.isEmpty,
+                    onSelected: (_) => setState(() => _filterCategoryIds.clear()),
+                  ),
+                  FilterChip(
+                    label: const Text('Uncategorized'),
+                    selected: _filterCategoryIds.contains(null),
+                    onSelected: (_) => setState(() {
+                      if (_filterCategoryIds.contains(null)) {
+                        _filterCategoryIds.remove(null);
+                      } else {
+                        _filterCategoryIds.add(null);
+                      }
+                    }),
+                  ),
+                  for (final cat in categories)
+                    FilterChip(
+                      label: Text(cat.name),
+                      selected: _filterCategoryIds.contains(cat.id),
+                      onSelected: (_) => setState(() {
+                        if (_filterCategoryIds.contains(cat.id)) {
+                          _filterCategoryIds.remove(cat.id);
+                        } else {
+                          _filterCategoryIds.add(cat.id);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             if (historyEntries.isEmpty)
               Padding(
@@ -1129,6 +1169,7 @@ class _FinanceTabBodyState extends ConsumerState<_FinanceTabBody> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppTheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg)),
@@ -1372,17 +1413,25 @@ class _WishlistItemCard extends ConsumerWidget {
 
   Future<void> _markPurchased(BuildContext context, WidgetRef ref) async {
     final repo = ref.read(ledgerRepositoryProvider);
-    await repo.markWishlistPurchased(item.id);
-    await repo.addPersonalFinanceEntry(
-      kind: PersonalFinanceKind.expense,
-      title: item.title,
-      amountMinor: item.amountMinor,
-      currencyCode: item.currencyCode,
-      note: item.note,
-      categoryId: item.categoryId,
-      accountId: kDefaultPocketAccountId,
-      fromCurrency: FromCurrencySnapshot.fromJsonString(item.fromCurrencyJson),
-    );
+    try {
+      await repo.markWishlistPurchased(item.id);
+      await repo.addPersonalFinanceEntry(
+        kind: PersonalFinanceKind.expense,
+        title: item.title,
+        amountMinor: item.amountMinor,
+        currencyCode: item.currencyCode,
+        note: item.note,
+        categoryId: item.categoryId,
+        accountId: kDefaultPocketAccountId,
+        fromCurrency: FromCurrencySnapshot.fromJsonString(item.fromCurrencyJson),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is StateError ? e.message : e.toString())),
+      );
+      return;
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('"${item.title}" marked purchased')),
@@ -1561,7 +1610,15 @@ class _SubscriptionItemCard extends ConsumerWidget {
     );
     if (ok != true || !context.mounted) return;
     final repo = ref.read(ledgerRepositoryProvider);
-    await repo.logSubscriptionPayment(item.id);
+    try {
+      await repo.logSubscriptionPayment(item.id);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is StateError ? e.message : e.toString())),
+      );
+      return;
+    }
     if (!context.mounted) return;
     await showWishlistWalletSheet(
       context: context,
@@ -1845,48 +1902,47 @@ class _PeriodSelector extends StatelessWidget {
         ? '${DateFormat.MMMd().format(customStart!)}â€“${DateFormat.MMMd().format(customEnd!)}'
         : 'Custom';
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _PeriodChip(
-            label: 'Last 7 days',
-            selected: selected == FinancePeriod.last7Days,
-            onTap: () => onSelected(FinancePeriod.last7Days),
-          ),
-          const SizedBox(width: 6),
-          _PeriodChip(
-            label: 'This week',
-            selected: selected == FinancePeriod.thisWeek,
-            onTap: () => onSelected(FinancePeriod.thisWeek),
-          ),
-          const SizedBox(width: 6),
-          _PeriodChip(
-            label: 'Last week',
-            selected: selected == FinancePeriod.lastWeek,
-            onTap: () => onSelected(FinancePeriod.lastWeek),
-          ),
-          const SizedBox(width: 6),
-          _PeriodChip(
-            label: 'This month',
-            selected: selected == FinancePeriod.thisMonth,
-            onTap: () => onSelected(FinancePeriod.thisMonth),
-          ),
-          const SizedBox(width: 6),
-          _PeriodChip(
-            label: 'Last month',
-            selected: selected == FinancePeriod.lastMonth,
-            onTap: () => onSelected(FinancePeriod.lastMonth),
-          ),
-          const SizedBox(width: 6),
-          _PeriodChip(
-            label: customLabel,
-            selected: selected == FinancePeriod.custom,
-            onTap: () => onSelected(FinancePeriod.custom),
-            icon: Icons.date_range_rounded,
-          ),
-        ],
-      ),
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        _PeriodChip(
+          label: 'All',
+          selected: selected == FinancePeriod.allTime,
+          onTap: () => onSelected(FinancePeriod.allTime),
+        ),
+        _PeriodChip(
+          label: 'Last 7 days',
+          selected: selected == FinancePeriod.last7Days,
+          onTap: () => onSelected(FinancePeriod.last7Days),
+        ),
+        _PeriodChip(
+          label: 'This week',
+          selected: selected == FinancePeriod.thisWeek,
+          onTap: () => onSelected(FinancePeriod.thisWeek),
+        ),
+        _PeriodChip(
+          label: 'Last week',
+          selected: selected == FinancePeriod.lastWeek,
+          onTap: () => onSelected(FinancePeriod.lastWeek),
+        ),
+        _PeriodChip(
+          label: 'This month',
+          selected: selected == FinancePeriod.thisMonth,
+          onTap: () => onSelected(FinancePeriod.thisMonth),
+        ),
+        _PeriodChip(
+          label: 'Last month',
+          selected: selected == FinancePeriod.lastMonth,
+          onTap: () => onSelected(FinancePeriod.lastMonth),
+        ),
+        _PeriodChip(
+          label: customLabel,
+          selected: selected == FinancePeriod.custom,
+          onTap: () => onSelected(FinancePeriod.custom),
+          icon: Icons.date_range_rounded,
+        ),
+      ],
     );
   }
 }
@@ -2077,11 +2133,19 @@ class _ComparisonBar extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Text('Net: ', style: TextStyle(color: AppTheme.mutedFg, fontSize: 12)),
+              Text('Period flow: ', style: TextStyle(color: AppTheme.mutedFg, fontSize: 12)),
               Text(
-                net >= 0 ? '+$netLabel' : 'âˆ’$netLabel',
+                net >= 0 ? '+$netLabel' : '−$netLabel',
                 style: TextStyle(
                     color: netColor, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Not your wallet balance',
+                  style: TextStyle(color: AppTheme.mutedFg, fontSize: 11),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -2168,7 +2232,7 @@ class _CategoryBreakdownList extends StatelessWidget {
     required this.spendByCat,
     required this.totalRange,
     required this.code,
-    required this.filterCategoryId,
+    required this.filterCategoryIds,
     required this.onCategoryTap,
     required this.onCategoryDetailTap,
   });
@@ -2177,7 +2241,7 @@ class _CategoryBreakdownList extends StatelessWidget {
   final Map<String, int> spendByCat;
   final int totalRange;
   final String code;
-  final String? filterCategoryId;
+  final Set<String?> filterCategoryIds;
   final ValueChanged<String> onCategoryTap;
   final ValueChanged<ExpenseCategory> onCategoryDetailTap;
 
@@ -2195,7 +2259,7 @@ class _CategoryBreakdownList extends StatelessWidget {
         if (spent == 0) return const SizedBox.shrink();
         final pct = totalRange > 0 ? (spent / totalRange * 100).round() : 0;
         final catColor = _hexColor(cat.colorHex);
-        final isSelected = filterCategoryId == cat.id;
+        final isSelected = filterCategoryIds.contains(cat.id);
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
@@ -2416,7 +2480,7 @@ class _CategoryDetailSheetState extends ConsumerState<_CategoryDetailSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const SizedBox(height: 8),
             // â”€â”€ Entry list â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             Expanded(
               child: shownEntries.isEmpty
@@ -2536,21 +2600,17 @@ class _FinanceFavoritesRow extends ConsumerWidget {
           style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppTheme.mutedFg),
         ),
         const SizedBox(height: 6),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final fav in favorites)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    label: Text('${fav.label} · ${MoneyFormat.formatMinor(fav.amountMinor, 'DZD')}'),
-                    onPressed: () =>
-                        ref.read(ledgerRepositoryProvider).logPersonalFinanceFavorite(fav),
-                  ),
-                ),
-            ],
-          ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final fav in favorites)
+              ActionChip(
+                label: Text('${fav.label} · ${MoneyFormat.formatMinor(fav.amountMinor, 'DZD')}'),
+                onPressed: () =>
+                    ref.read(ledgerRepositoryProvider).logPersonalFinanceFavorite(fav),
+              ),
+          ],
         ),
       ],
     );

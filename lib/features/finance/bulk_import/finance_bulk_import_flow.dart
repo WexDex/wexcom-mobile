@@ -16,17 +16,25 @@ import 'bulk_import_syntax_panel.dart';
 import 'finance_bulk_line_parser.dart';
 
 class FinanceBulkImportScreen extends ConsumerStatefulWidget {
-  const FinanceBulkImportScreen({super.key});
+  const FinanceBulkImportScreen({super.key, this.initialText});
+
+  final String? initialText;
 
   @override
   ConsumerState<FinanceBulkImportScreen> createState() => _FinanceBulkImportScreenState();
 }
 
 class _FinanceBulkImportScreenState extends ConsumerState<FinanceBulkImportScreen> {
-  final _textCtrl = TextEditingController();
+  late final TextEditingController _textCtrl;
   var _previewing = false;
   List<BulkImportDraftLine> _drafts = const [];
   var _committing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _textCtrl = TextEditingController(text: widget.initialText ?? '');
+  }
 
   @override
   void dispose() {
@@ -140,6 +148,14 @@ class _FinanceBulkImportScreenState extends ConsumerState<FinanceBulkImportScree
         currencyCode: currency,
         rows: _drafts,
       );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _committing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e is StateError ? e.message : e.toString())),
+        );
+      }
+      return;
     } finally {
       if (mounted) setState(() => _committing = false);
     }
@@ -285,7 +301,12 @@ class _FinanceBulkImportScreenState extends ConsumerState<FinanceBulkImportScree
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            24 + MediaQuery.paddingOf(context).bottom,
+          ),
           child: FilledButton(
             onPressed: hasErrors || _committing ? null : _commit,
             child: _committing
@@ -442,6 +463,18 @@ class _DraftRowCard extends StatelessWidget {
                       : BulkImportTarget.clientDebt,
                 },
                 onSelectionChanged: (s) => onChanged(row.copyWith(target: s.first)),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: row.accountId,
+                decoration: const InputDecoration(labelText: 'Wallet (optional)'),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('No wallet')),
+                  ...wallets.map(
+                    (w) => DropdownMenuItem(value: w.id, child: Text('${w.emoji} ${w.name}')),
+                  ),
+                ],
+                onChanged: (id) => onChanged(row.copyWith(accountId: id ?? '')),
               ),
             ] else ...[
               SegmentedButton<BulkImportTarget>(

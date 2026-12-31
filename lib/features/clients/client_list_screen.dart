@@ -390,6 +390,7 @@ class _ClientListScreenState extends ConsumerState<ClientListScreen> {
           await showModalBottomSheet<void>(
             context: context,
             isScrollControlled: true,
+            useSafeArea: true,
             backgroundColor: AppTheme.surface,
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(
@@ -461,10 +462,12 @@ class _ClientListScreenState extends ConsumerState<ClientListScreen> {
               if (!context.mounted) return;
               final repo = ref.read(ledgerRepositoryProvider);
               final foreign = await repo.foreignCurrencyEditorContext();
+              final wallets = await ref.read(walletAccountsProvider.future);
               if (!context.mounted) return;
               await showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
+                useSafeArea: true,
                 backgroundColor: AppTheme.surface,
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.vertical(
@@ -482,7 +485,8 @@ class _ClientListScreenState extends ConsumerState<ClientListScreen> {
                     availableTags: txTags,
                     foreignCurrencyCodes: foreign.codes,
                     foreignRates: foreign.rates,
-                    onSubmit: (amount, type, note, tagIds, effectiveAt, dueAt, [fromCurrency]) async {
+                    walletAccounts: wallets,
+                    onSubmit: (amount, type, note, tagIds, effectiveAt, dueAt, [fromCurrency, accountId]) async {
                       await repo.insertTransaction(
                         clientId: c.id,
                         amountMinor: amount,
@@ -492,6 +496,7 @@ class _ClientListScreenState extends ConsumerState<ClientListScreen> {
                         effectiveAt: effectiveAt,
                         dueAt: dueAt,
                         fromCurrency: fromCurrency,
+                        accountId: accountId,
                       );
                       if (ctx.mounted) Navigator.pop(ctx);
                     },

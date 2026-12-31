@@ -188,7 +188,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/finance/bulk-import',
         name: 'finance-bulk-import',
-        pageBuilder: (context, state) => _detailPage(state, const FinanceBulkImportScreen()),
+        pageBuilder: (context, state) => _detailPage(
+          state,
+          FinanceBulkImportScreen(
+            initialText: state.extra is String ? state.extra as String : null,
+          ),
+        ),
       ),
       GoRoute(
         path: '/finance/wallet/:accountId',

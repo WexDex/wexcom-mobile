@@ -111,6 +111,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                       await showModalBottomSheet<void>(
                         context: context,
                         isScrollControlled: true,
+                        useSafeArea: true,
                         backgroundColor: AppTheme.surface,
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.vertical(
@@ -456,22 +457,18 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                               .when(
                                 data: (items) {
                                   if (items.isEmpty) return const SizedBox.shrink();
-                                  return SizedBox(
-                                    height: _compactHeader ? 36 : 42,
-                                    child: ListView.separated(
-                                      scrollDirection: Axis.horizontal,
-                                      itemCount: items.length,
-                                      separatorBuilder: (_, __) =>
-                                          const SizedBox(width: 8),
-                                      itemBuilder: (_, i) {
-                                        final it = items[i];
-                                        final label =
-                                            '${it.type == LedgerTxType.debt ? 'Add debt' : 'Add payment'} ${it.amountMinor}';
-                                        return ActionChip(
+                                  return Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final it in items)
+                                        ActionChip(
                                           visualDensity: _compactHeader
                                               ? VisualDensity.compact
                                               : VisualDensity.standard,
-                                          label: Text(label),
+                                          label: Text(
+                                            '${it.type == LedgerTxType.debt ? 'Add debt' : 'Add payment'} ${it.amountMinor}',
+                                          ),
                                           onPressed: () async {
                                             final txTags = await ref.read(
                                               transactionScopeTagsProvider.future,
@@ -479,10 +476,12 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                                             if (!context.mounted) return;
                                             final repo = ref.read(ledgerRepositoryProvider);
                                             final foreign = await repo.foreignCurrencyEditorContext();
+                                            final wallets = await ref.read(walletAccountsProvider.future);
                                             if (!context.mounted) return;
                                             await showModalBottomSheet<void>(
                                               context: context,
                                               isScrollControlled: true,
+                                              useSafeArea: true,
                                               backgroundColor: AppTheme.surface,
                                               shape: const RoundedRectangleBorder(
                                                 borderRadius: BorderRadius.vertical(
@@ -507,6 +506,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                                                   availableTags: txTags,
                                                   foreignCurrencyCodes: foreign.codes,
                                                   foreignRates: foreign.rates,
+                                                  walletAccounts: wallets,
                                                   onSubmit:
                                                       (
                                                         amountMinor,
@@ -516,6 +516,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                                                         effectiveAt,
                                                         dueAt, [
                                                         fromCurrency,
+                                                        accountId,
                                                       ]) async {
                                                         await repo.insertTransaction(
                                                           clientId: client.id,
@@ -526,6 +527,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                                                           effectiveAt: effectiveAt,
                                                           dueAt: dueAt,
                                                           fromCurrency: fromCurrency,
+                                                          accountId: accountId,
                                                         );
                                                         if (context.mounted) {
                                                           Navigator.pop(ctx);
@@ -535,9 +537,8 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                                               ),
                                             );
                                           },
-                                        );
-                                      },
-                                    ),
+                                        ),
+                                    ],
                                   );
                                 },
                                 loading: () => const SizedBox.shrink(),
@@ -583,7 +584,9 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
             ),
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton: Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+            child: FloatingActionButton.extended(
             backgroundColor: archived ? null : AppTheme.ledgerPayment,
             foregroundColor: archived ? null : Colors.black87,
             onPressed: archived
@@ -595,10 +598,12 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                     if (!context.mounted) return;
                     final repo = ref.read(ledgerRepositoryProvider);
                     final foreign = await repo.foreignCurrencyEditorContext();
+                    final wallets = await ref.read(walletAccountsProvider.future);
                     if (!context.mounted) return;
                     await showModalBottomSheet<void>(
                       context: context,
                       isScrollControlled: true,
+                      useSafeArea: true,
                       backgroundColor: AppTheme.surface,
                       shape: const RoundedRectangleBorder(
                         borderRadius: BorderRadius.vertical(
@@ -616,6 +621,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                           availableTags: txTags,
                           foreignCurrencyCodes: foreign.codes,
                           foreignRates: foreign.rates,
+                          walletAccounts: wallets,
                           templates: templates,
                           onSaveTemplate: (label, amount, type, note) => ref
                               .read(ledgerRepositoryProvider)
@@ -637,6 +643,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                                 effectiveAt,
                                 dueAt, [
                                 fromCurrency,
+                                accountId,
                               ]) async {
                                 await repo.insertTransaction(
                                   clientId: client.id,
@@ -647,6 +654,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                                   effectiveAt: effectiveAt,
                                   dueAt: dueAt,
                                   fromCurrency: fromCurrency,
+                                  accountId: accountId,
                                 );
                                 if (context.mounted) Navigator.pop(ctx);
                               },
@@ -656,6 +664,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                   },
             icon: const Icon(Icons.add),
             label: const Text('Transaction'),
+          ),
           ),
         );
       },
@@ -680,11 +689,13 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
     if (!context.mounted) return;
     final repo = ref.read(ledgerRepositoryProvider);
     final foreign = await repo.foreignCurrencyEditorContext();
+    final wallets = await ref.read(walletAccountsProvider.future);
     final initialFrom = FromCurrencySnapshot.fromJsonString(t.fromCurrencyJson);
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppTheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -706,7 +717,9 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
           foreignCurrencyCodes: foreign.codes,
           foreignRates: foreign.rates,
           initialFromCurrency: initialFrom,
-          onSubmit: (amountMinor, type, note, tagIds, effectiveAt, dueAt, [fromCurrency]) async {
+          walletAccounts: wallets,
+          initialAccountId: t.accountId,
+          onSubmit: (amountMinor, type, note, tagIds, effectiveAt, dueAt, [fromCurrency, accountId]) async {
             await ref
                 .read(ledgerRepositoryProvider)
                 .updateTransaction(
@@ -719,6 +732,8 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                   dueAt: dueAt,
                   fromCurrency: fromCurrency,
                   clearFromCurrency: fromCurrency == null,
+                  setAccountId: true,
+                  accountId: accountId,
                 );
             if (context.mounted) Navigator.pop(ctx);
           },
@@ -756,7 +771,14 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
       ),
     );
     if (ok == true && context.mounted) {
-      await ref.read(ledgerRepositoryProvider).cancelTransaction(txId);
+      try {
+        await ref.read(ledgerRepositoryProvider).cancelTransaction(txId);
+      } catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e is StateError ? e.message : e.toString())),
+        );
+      }
     }
   }
 
